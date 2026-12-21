@@ -1,9 +1,9 @@
 "use client";
 
-import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { mealPlansApi, sideDishesApi } from "@/lib/api/endpoints";
 import { queryKeys } from "@/lib/api/queryKeys";
-import type { CookingReviewRequest, GenerateMealPlanRequest, ISODate, SetDayMealRequest } from "@/lib/api/contracts";
+import type { CookingReviewRequest, ISODate, SetDayMealRequest } from "@/lib/api/contracts";
 
 export function useWeeklyPlan(weekStart: ISODate) {
   return useQuery({ queryKey: queryKeys.week(weekStart), queryFn: () => mealPlansApi.week(weekStart) });
@@ -32,22 +32,6 @@ function useInvalidatePlans() {
       void queryClient.invalidateQueries({ queryKey });
     }
   };
-}
-
-export const GENERATE_MUTATION_KEY = ["mealPlans", "generate"] as const;
-
-export function useGenerateMealPlan() {
-  const invalidate = useInvalidatePlans();
-  return useMutation({
-    mutationKey: GENERATE_MUTATION_KEY,
-    mutationFn: (body: GenerateMealPlanRequest) => mealPlansApi.generate(body),
-    onSettled: invalidate,
-  });
-}
-
-/** True while a meal plan generation request is in flight anywhere in the app. */
-export function useIsGenerating() {
-  return useIsMutating({ mutationKey: GENERATE_MUTATION_KEY }) > 0;
 }
 
 /* ---------- MEAL-001: manual day meal ---------- */

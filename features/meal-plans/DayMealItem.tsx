@@ -16,8 +16,6 @@ export const cookHref = (entryId: string, recipeId?: string) =>
 interface DayMealItemProps {
   date: ISODate;
   entry: MealPlanEntry | undefined;
-  /** `AI 추천` — AI generation for this date. */
-  onRecommend: (date: ISODate) => void;
   /** `직접 생성` — day meal modal with this date fixed. */
   onCreate: (date: ISODate) => void;
   onEdit: (entry: MealPlanEntry) => void;
@@ -27,9 +25,9 @@ interface DayMealItemProps {
 
 /**
  * Button rules (MEAL-001): past dates can't change (no buttons for empty days, disabled for meals);
- * today and later: empty → `AI 추천`·`직접 생성`, meal → `수정`·`삭제`, completed → `완료 취소` first.
+ * today and later: empty → `직접 생성`, meal → `수정`·`삭제`, completed → `완료 취소` first.
  */
-export function DayMealItem({ date, entry, onRecommend, onCreate, onEdit, onDelete, onUncomplete }: DayMealItemProps) {
+export function DayMealItem({ date, entry, onCreate, onEdit, onDelete, onUncomplete }: DayMealItemProps) {
   const today = todayISO();
   const isToday = date === today;
   const isPast = date < today;
@@ -49,9 +47,6 @@ export function DayMealItem({ date, entry, onRecommend, onCreate, onEdit, onDele
     return (
       <li className="rounded-md border border-hairline bg-surface-soft px-4">
         <Accordion compact header={dateLabel} bodyClassName="flex gap-2 pb-3">
-          <Button size="sm" variant="secondary" className="flex-1" onClick={() => onRecommend(date)}>
-            AI 추천
-          </Button>
           <Button size="sm" variant="secondary" className="flex-1" onClick={() => onCreate(date)}>
             직접 생성
           </Button>

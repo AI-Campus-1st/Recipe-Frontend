@@ -2,7 +2,7 @@
 # Repository Instructions
 
 ## Product
-Next.js application for weekly meal planning based on saved recipes: importing recipes from external URLs, generating and editing weekly meal plans, building a consolidated shopping list with ingredient substitutes, and recording cooking history. All application data is accessed through the FastAPI backend.
+Next.js application for weekly meal planning based on saved recipes: importing recipes from external URLs, setting and editing daily meals by hand, building a consolidated shopping list with ingredient substitutes, and recording cooking history. All application data is accessed through the FastAPI backend.
 
 ## Stack
 - Next.js App Router + React

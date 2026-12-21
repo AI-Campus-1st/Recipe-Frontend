@@ -1,12 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createSeed, DEMO_ACCOUNT, resetDb } from "@/mocks/db";
 import * as api from "@/mocks/service";
-import { addDays, startOfWeek, todayISO } from "@/lib/date";
+import { startOfWeek, todayISO } from "@/lib/date";
 
 /** Domain rules the mock backend must uphold, mirroring FEATURE_SPEC. */
 
 const weekStart = startOfWeek(todayISO());
-const nextWeek = addDays(weekStart, 7);
 
 const DEMO = DEMO_ACCOUNT.id;
 
@@ -18,75 +17,6 @@ const itemId = (name: string) => {
   if (!item) throw new Error(`no shopping item ${name}`);
   return item.id;
 };
-
-describe("meal plan generation (F-02)", () => {
-  it("only fills selected dates and confirms immediately", () => {
-    const { results, plan } = api.generateMealPlan({
-      days: [{ date: nextWeek, servings: 2, cookMinutes: 30 }],
-    });
-    expect(results).toEqual([{ date: nextWeek, status: "success", reason: null }]);
-    expect(plan.entries.map((e) => e.date)).toEqual([nextWeek]);
-    expect(plan.entries[0].servings).toBe(2);
-    expect(plan.generation.status).toBe("complete");
-  });
-
-  it("keeps successful dates when some dates fail", () => {
-    const { results, plan } = api.generateMealPlan({
-      days: [
-        { date: nextWeek, servings: 1, cookMinutes: 30 },
-        { date: addDays(nextWeek, 1), servings: 1, cookMinutes: 5 },
-      ],
-    });
-    expect(results.map((r) => r.status)).toEqual(["success", "failed"]);
-    expect(plan.entries).toHaveLength(1);
-    expect(plan.generation).toEqual({ status: "partial", failedDates: [addDays(nextWeek, 1)] });
-  });
-
-  it("removes the existing meal of a date that fails in weekly generation", () => {
-    const existing = api.getWeeklyPlan(weekStart).entries[0];
-    const { results, plan } = api.generateMealPlan({ days: [{ date: existing.date, servings: 1, cookMinutes: 5 }] });
-    expect(results[0].status).toBe("failed");
-    expect(plan.entries.some((e) => e.date === existing.date)).toBe(false);
-    expect(plan.generation.failedDates).toEqual([existing.date]);
-  });
-
-  it("rejects dates across weeks or duplicated dates", () => {
-    const day = { servings: 1, cookMinutes: 30 };
-    expect(() => api.generateMealPlan({ days: [{ ...day, date: weekStart }, { ...day, date: nextWeek }] })).toThrowError(/같은 주/);
-    expect(() => api.generateMealPlan({ days: [{ ...day, date: nextWeek }, { ...day, date: nextWeek }] })).toThrowError(/같은 주/);
-  });
-
-  it("never fills with recipes the user has not saved", () => {
-    resetDb(createSeed({ empty: true }));
-    const { results, plan } = api.generateMealPlan({ days: [{ date: nextWeek, servings: 1, cookMinutes: 70 }] });
-    expect(results[0]).toMatchObject({ status: "failed", reason: "저장된 레시피가 없습니다." });
-    expect(plan.entries).toHaveLength(0);
-  });
-
-  it("only recommends saved recipes within the cooking-time limit", () => {
-    const { plan } = api.generateMealPlan({ days: [{ date: nextWeek, servings: 1, cookMinutes: 10 }] });
-    expect(plan.entries[0].mainRecipe.id).toBe("r-tuna-mayo");
-  });
-});
-
-describe("per-date regeneration (F-03)", () => {
-  it("changes only the target date and keeps its ID", () => {
-    const before = api.getWeeklyPlan(weekStart).entries;
-    const target = before[0];
-    const updated = api.regenerateMeal(target.id, undefined);
-    expect(updated.id).toBe(target.id);
-    expect(updated.mainRecipe.id).not.toBe(target.mainRecipe.id);
-    const after = api.getWeeklyPlan(weekStart).entries;
-    expect(after.slice(1)).toEqual(before.slice(1));
-  });
-
-  it("keeps the existing meal when there is no other candidate", () => {
-    const { plan } = api.generateMealPlan({ days: [{ date: nextWeek, servings: 1, cookMinutes: 10 }] });
-    const entry = plan.entries[0];
-    expect(() => api.regenerateMeal(entry.id, undefined)).toThrowError(/다른 저장 레시피가 없습니다/);
-    expect(api.getWeeklyPlan(nextWeek).entries[0]).toEqual(entry);
-  });
-});
 
 describe("cooking completion (F-08)", () => {
   it("is idempotent", () => {
@@ -115,15 +45,6 @@ describe("cooking completion (F-08)", () => {
     expect(api.reviewCookingLog(cookingLogId!, 5, "  ")).toMatchObject({ rating: 5, memo: null });
   });
 
-  it("resets completion on regeneration and keeps the cooking log as history", () => {
-    const entry = api.getWeeklyPlan(weekStart).entries[0];
-    const { cookingLogId } = api.completeMeal(entry.id).entry;
-    const updated = api.regenerateMeal(entry.id, undefined);
-    expect(updated).toMatchObject({ id: entry.id, completedAt: null, cookingLogId: null });
-    const logs = api.getRecipe(entry.mainRecipe.id, DEMO).cookingLogs;
-    expect(logs.some((log) => log.id === cookingLogId)).toBe(true);
-  });
-
   it("creates one log per recipe so main and side are reviewed separately", () => {
     const entry = api.getWeeklyPlan(weekStart).entries.find((e) => e.sideRecipes.length > 0)!;
     const { cookingLogs } = api.completeMeal(entry.id);
@@ -150,8 +71,7 @@ describe("shopping list and substitutes (F-05, F-06)", () => {
   it("keeps the checked state of items that remain needed", () => {
     const onionId = itemId("양파");
     api.setItemChecked(weekStart, onionId, true);
-    const target = api.getWeeklyPlan(weekStart).entries.find((e) => e.mainRecipe.id === "r-jeyuk")!;
-    api.regenerateMeal(target.id, undefined);
+    api.setDayMeal(todayISO(), { mainRecipeId: "r-jeyuk", sideRecipeIds: [], servings: 2 });
     const onion = api.getShoppingList(weekStart).items.find((i) => i.id === onionId);
     expect(onion?.checked).toBe(true);
   });

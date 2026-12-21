@@ -44,9 +44,8 @@ describe("day cards (MEAL-001)", () => {
     // Past empty day: nothing to open.
     expect(within(day("2026-11-04")).queryByRole("button")).not.toBeInTheDocument();
 
-    // Future empty day: AI 추천 + 직접 생성.
+    // Future empty day: 직접 생성 only.
     await expand("2026-11-08");
-    expect(within(day("2026-11-08")).getByRole("button", { name: "AI 추천" })).toBeInTheDocument();
     expect(within(day("2026-11-08")).getByRole("button", { name: "직접 생성" })).toBeInTheDocument();
 
     // Past meal: 수정·삭제 disabled.
@@ -55,7 +54,7 @@ describe("day cards (MEAL-001)", () => {
     expect(within(day("2026-11-02")).getByRole("button", { name: "삭제" })).toBeDisabled();
     expect(within(day("2026-11-02")).getByText("지난 날짜의 식단은 바꿀 수 없어요.")).toBeInTheDocument();
 
-    // Today's meal: 수정·삭제 only, no AI change and no cooking-time text.
+    // Today's meal: 수정·삭제 only, no cooking-time text.
     await expand(TODAY);
     expect(within(day(TODAY)).getByRole("button", { name: "수정" })).toBeEnabled();
     expect(within(day(TODAY)).getByRole("button", { name: "삭제" })).toBeEnabled();
@@ -133,7 +132,7 @@ describe("DayMealModal (MEAL-001)", () => {
 
     expect(await screen.findByText(`${label("2026-11-08")} 식단을 저장했어요.`)).toBeInTheDocument();
     const saved = getDb().entries.find((e) => e.date === "2026-11-08")!;
-    expect(saved).toMatchObject({ mainRecipeId: "r-jeyuk", sideRecipeIds: ["r-spinach", "r-potato"], servings: 2, cookMinutesLimit: 360 });
+    expect(saved).toMatchObject({ mainRecipeId: "r-jeyuk", sideRecipeIds: ["r-spinach", "r-potato"], servings: 2 });
     await waitFor(() => expect(day("2026-11-08")).not.toHaveTextContent("식단 없음"));
   });
 

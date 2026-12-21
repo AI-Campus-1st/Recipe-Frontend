@@ -1,11 +1,10 @@
 import { AuthGuard } from "@/features/auth/AuthGuard";
 import { WeeklyScreen } from "@/features/meal-plans/WeeklyScreen";
 
-export default async function WeeklyPage({ searchParams }: { searchParams: Promise<{ create?: string }> }) {
-  const { create } = await searchParams;
+export default function WeeklyPage() {
   return (
     <AuthGuard>
-      <WeeklyScreen openGenerateForToday={create === "today"} />
+      <WeeklyScreen />
     </AuthGuard>
   );
 }

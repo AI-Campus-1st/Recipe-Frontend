@@ -42,11 +42,8 @@ export function HomeScreen() {
             action={
               <>
                 {!today.data.hasSavedRecipes && <Button onClick={() => setAddOpen(true)}>레시피 추가</Button>}
-                <InternalLink href="/weekly?create=today" variant={today.data.hasSavedRecipes ? "primary" : "secondary"}>
+                <InternalLink href="/weekly" variant={today.data.hasSavedRecipes ? "primary" : "secondary"}>
                   식단 만들기
-                </InternalLink>
-                <InternalLink href="/weekly" variant="secondary">
-                  주간 식단 보기
                 </InternalLink>
               </>
             }

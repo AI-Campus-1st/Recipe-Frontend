@@ -8,8 +8,6 @@ import type {
   CompleteMealResponse,
   CookingLogSummary,
   CookingReviewRequest,
-  GenerateMealPlanRequest,
-  GenerateMealPlanResponse,
   ImportRecipeRequest,
   ISODate,
   MealDetail,
@@ -93,8 +91,6 @@ export const sideDishesApi = {
 export const mealPlansApi = {
   week: (weekStart: ISODate) => apiRequest<WeeklyMealPlan>(`/meal-plans/weeks/${enc(weekStart)}`),
   month: (month: string) => apiRequest<MonthSummary>(`/meal-plans/months/${enc(month)}`),
-  generate: (body: GenerateMealPlanRequest) =>
-    apiRequest<GenerateMealPlanResponse>("/meal-plans/generate", { method: "POST", body }),
   detail: (entryId: string) => apiRequest<MealDetail>(`/meal-plans/entries/${enc(entryId)}`),
   complete: (entryId: string) =>
     apiRequest<CompleteMealResponse>(`/meal-plans/entries/${enc(entryId)}/complete`, { method: "POST" }),

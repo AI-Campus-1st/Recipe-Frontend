@@ -145,8 +145,7 @@ describe("HomeScreen", () => {
     resetDb(createSeed({ empty: true }));
     renderWithProviders(<HomeScreen />);
     expect(await screen.findByText("오늘 확정된 메뉴가 없습니다.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "주간 식단 보기" })).toHaveAttribute("href", "/weekly");
-    expect(screen.getByRole("link", { name: "식단 만들기" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "식단 만들기" })).toHaveAttribute("href", "/weekly");
     expect(screen.getAllByRole("button", { name: "레시피 추가" }).length).toBeGreaterThan(0);
   });
 });

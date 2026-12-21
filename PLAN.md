@@ -19,7 +19,6 @@
 | 식단 상태 | `초안 → 확정` 2단계, 초안 검토 화면(PLAN-03), 확정 다이얼로그 | **생성 즉시 확정**, draft 없음 (FEATURE_SPEC §2, WEEKLY.md) → PLAN-03·DIALOG-01 제외 |
 | 장보기 구매 수량 | 인라인 편집 구매 수량 | **구매 수량 필드 없음**, 준비 여부 체크만 (SHOPPING.md) |
 | 재료 사용 출처 상세(SHOP-02) | 바텀시트 제공 | **레시피 출처 목록 표시 안 함** (SHOPPING.md) → 제외 (데이터는 보존) |
-| 메뉴 변경 요청 | 필수 입력 + 후보 목록 선택 | **선택 입력**, `변경 요청` 제출 → 결과 반영 (WEEKLY.md, FEATURE_SPEC F-03) |
 | 레시피 추출 결과 검토 | 별도 편집 화면(RECIPE-03) | 목록의 `확인 필요` 상태 → **수정/반영 Modal** (RECIPE.md) |
 | 레시피 카테고리 | P1 | `메인/간단/국/반찬/소스` 카테고리 탭 제공 (RECIPE.md) |
 
@@ -117,13 +116,12 @@ frontend/
 
 ### 5.3 주간 식단 (`WEEKLY.md`) — `/weekly`
 - Header: 주간 범위 + 이전/다음 주
-- `WeeklyStatus`: 생성 중 / 일부 생성 완료 / 전체 생성 완료 / 실패
-- Action Bar: `주간 식단 생성`
-- 날짜별 Accordion 리스트: 식단 있음 → RecipeCard + 열면 `식단 변경`, 곁들임 Accordion / 식단 없음 → 낮은 높이, 열면 `식단 생성`
+- `WeeklyStatus`: 주간 범위 + 월 주차 선택 (AI 생성 상태 없음)
+- Action Bar: `하루 식단 생성` (직접 설정, MEAL-001)
+- 날짜별 Accordion 리스트: 식단 있음 → RecipeCard + 열면 `식단 변경`, 곁들임 Accordion / 식단 없음 → 낮은 높이, 열면 `직접 생성`
 - 날짜·레시피 선택 → 상세 조리 화면
-- **주간 식단 생성 Modal**: 요일별 Toggle + Stepper(인분), 평일 30분/주말 70분 기본값은 요청에 포함, 전체 off면 버튼 비활성 + 안내, 중복 제출 방지, 부분 실패 시 성공 날짜만 반영
-- **식단 변경 Modal**: 현재 날짜·식단 표시, 선택적 Text Area, `취소`/`변경 요청`, 실패 시 기존 식단 유지
-- 빈 주: 안내 + `주간 식단 생성` CTA. 미배정 날짜 전용 재생성 버튼·큰 빈 카드 금지
+- 빈 주: 안내 + `하루 식단 생성` CTA
+- AI 주간 식단 생성·날짜별 재생성은 제품 결정으로 제거됨 (MEAL-002)
 
 ### 5.4 장보기 (`SHOPPING.md`) — `/shopping`
 - Header: `장보기` + 주간 범위/이동, `WeeklyStatus`, Summary(필요한 재료 수)
@@ -153,10 +151,8 @@ frontend/
 | POST | `/recipes/{id}/revision-requests` | 수정사항 반영 요청 (선택 comment) |
 | POST | `/recipes/{id}/confirm` | 확인 처리 (재료 필수, 누락 시 422 fieldErrors) |
 | DELETE | `/recipes/{id}` | 삭제 (오늘 이후 식단에 사용 중이면 409) |
-| GET | `/meal-plans/weeks/{weekStart}` | 주간 식단 + 생성 상태 |
+| GET | `/meal-plans/weeks/{weekStart}` | 주간 식단 |
 | GET | `/meal-plans/months/{YYYY-MM}` | 월 주차별 식단 존재 여부 |
-| POST | `/meal-plans/generate` | 선택 날짜별 `{date, servings, cookMinutes}` → 날짜별 성공/실패 결과 |
-| POST | `/meal-plans/entries/{id}/regenerate` | 날짜별 식단 변경 (선택 comment, 실패 시 기존 유지) |
 | GET | `/meal-plans/entries/{id}` | 상세 조리 (인분 환산 재료·대체 안내·이전 기록) |
 | POST | `/meal-plans/entries/{id}/complete` | 요리 완료 (멱등) |
 | GET | `/meals/today` | 오늘 식단 + 저장 레시피 존재 여부 |
@@ -169,7 +165,7 @@ frontend/
 JSON 필드는 camelCase (Pydantic `alias_generator=to_camel`). 계약 원본은 `lib/api/contracts.ts`.
 
 - 에러 정규화: `{ code, message, details? }` → validation / unauthorized / conflict / server / network
-- mock 시나리오: URL에 `?scenario=default|empty|slow|server-error|unauthorized` (localStorage에 저장, `default`/`empty`는 mock DB 재시드). validation·부분 실패는 데이터로 재현 (예: URL에 `fail` 포함 시 첫 수집 실패, 조리 시간 짧은 날짜는 생성 실패)
+- mock 시나리오: URL에 `?scenario=default|empty|slow|server-error|unauthorized` (localStorage에 저장, `default`/`empty`는 mock DB 재시드). validation·부분 실패는 데이터로 재현 (예: URL에 `fail` 포함 시 첫 수집 실패)
 
 ## 6-1. 실행 방법
 
@@ -196,7 +192,7 @@ pnpm test:e2e      # Playwright E2E (mock 서버 자동 실행)
 3. **공통 컴포넌트** + 컴포넌트 테스트
 4. **API 계약 + mock DB/handlers/fixtures**
 5. **레시피 화면** (추가 → 수집 상태 → 확인/수정 → 삭제) — 이후 화면의 데이터 원천
-6. **주간 식단 화면** (생성 Modal, 변경 Modal, 부분 실패)
+6. **주간 식단 화면** (하루 식단 Modal)
 7. **홈 + 상세 조리 + 평가 Modal**
 8. **장보기 화면** (체크, 대체 관리, 쿠팡 링크, BottomNav badge 연동)
 9. **E2E**: 레시피 추가 → 식단 생성 → 장보기 체크/대체 → 조리 완료·평가

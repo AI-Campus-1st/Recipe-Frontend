@@ -48,7 +48,7 @@ describe("validateLogin", () => {
 
 describe("safeNextPath / authHref", () => {
   it("keeps in-app paths and drops anything that could leave the origin or loop", () => {
-    expect(safeNextPath("/weekly?create=today")).toBe("/weekly?create=today");
+    expect(safeNextPath("/weekly?week=2026-12-14")).toBe("/weekly?week=2026-12-14");
     expect(safeNextPath("//evil.example")).toBeNull();
     expect(safeNextPath("https://evil.example")).toBeNull();
     expect(safeNextPath("/\\evil.example")).toBeNull();
