@@ -1,12 +1,16 @@
 import type { RecipeCategory, RecipeIngredient, RecipeStatus, Unit } from "@/lib/api/contracts";
 import { addDays, defaultCookMinutes, startOfWeek, todayISO, weekDates } from "@/lib/date";
 import { normalizeIngredientName } from "@/services/shopping";
-import { SAVED_RECIPES } from "./fixtures";
+import { COMMUNITY_RECIPES, SAVED_RECIPES, SEED_STATS, type RecipeSeedStats } from "./fixtures";
 
 /** In-memory state of the mock backend. Persisted to localStorage in the browser (dev only). */
 
 export interface DbRecipe {
   id: string;
+  /** `DbAccount.id` of the owner (API_SPEC.md §2.0). */
+  ownerId: string;
+  /** Counts of accounts that are not mock accounts; real reactions (`DbState.reactions`) add to them. */
+  seedStats: RecipeSeedStats;
   /** `null` for a manual recipe without a reference link (RECIPE-001). */
   sourceUrl: string | null;
   title: string | null;
@@ -79,8 +83,18 @@ export interface DbAccount {
   password: string;
 }
 
+/** One account's view/like/cook marks on a recipe (counted once per account, API_SPEC.md §12). */
+export interface DbReaction {
+  recipeId: string;
+  userId: string;
+  viewed: boolean;
+  liked: boolean;
+  cooked: boolean;
+}
+
 export interface DbState {
   accounts: DbAccount[];
+  reactions: DbReaction[];
   ingredients: DbIngredient[];
   recipes: DbRecipe[];
   entries: DbEntry[];
@@ -95,7 +109,10 @@ export interface DbState {
 /** Account available in every mock database, for `pnpm dev:mock`. */
 export const DEMO_ACCOUNT: DbAccount = { id: "u-demo", username: "demo_cook", password: "password123" };
 
-const STORAGE_KEY = "recipe-app-mock-db-v2";
+/** Seeded owner of the recipes in `COMMUNITY_RECIPES`: public to everyone, never part of the demo user's meals. */
+export const COMMUNITY_ACCOUNT: DbAccount = { id: "u-kim", username: "cook_kim", password: "password123" };
+
+const STORAGE_KEY = "recipe-app-mock-db-v3";
 
 let state: DbState | null = null;
 
@@ -130,9 +147,11 @@ export function linkIngredients(
   }));
 }
 
-function recipeFromFixture(db: DbState, fixture: (typeof SAVED_RECIPES)[number], createdAt: string): DbRecipe {
+function recipeFromFixture(db: DbState, fixture: (typeof SAVED_RECIPES)[number], createdAt: string, ownerId = DEMO_ACCOUNT.id): DbRecipe {
   return {
     id: fixture.id,
+    ownerId,
+    seedStats: SEED_STATS[fixture.id] ?? { views: 0, likes: 0, cooks: 0, likedCooked: 0 },
     sourceUrl: fixture.sourceUrl,
     title: fixture.title,
     imageUrl: null,
@@ -159,11 +178,12 @@ export interface SeedOptions {
 }
 
 export function createSeed({ now = new Date(), empty = false }: SeedOptions = {}): DbState {
-  const base: DbState = { accounts: [DEMO_ACCOUNT], ingredients: [], recipes: [], entries: [], logs: [], substitutions: [], checked: [], generation: {}, seq: 100 };
+  const base: DbState = { accounts: [DEMO_ACCOUNT, COMMUNITY_ACCOUNT], reactions: [], ingredients: [], recipes: [], entries: [], logs: [], substitutions: [], checked: [], generation: {}, seq: 100 };
   if (empty) return base;
 
   const createdAt = new Date(now.getTime() - 7 * 86400000).toISOString();
   base.recipes = SAVED_RECIPES.map((fixture) => recipeFromFixture(base, fixture, createdAt));
+  base.recipes.push(...COMMUNITY_RECIPES.map((fixture) => recipeFromFixture(base, fixture, createdAt, COMMUNITY_ACCOUNT.id)));
   base.recipes.push(
     {
       ...recipeFromFixture(
@@ -275,7 +295,8 @@ export function getDb(): DbState {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         state = JSON.parse(raw) as DbState;
-        state.accounts ??= [DEMO_ACCOUNT]; // databases persisted before AUTH-002
+        state.accounts ??= [DEMO_ACCOUNT, COMMUNITY_ACCOUNT];
+        state.reactions ??= [];
         return state;
       }
     } catch {

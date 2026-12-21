@@ -17,6 +17,7 @@ import { AuthStatus } from "@/features/auth/AuthStatus";
 import { useRequireAuth } from "@/features/auth/hooks";
 import { AddRecipeModal } from "./AddRecipeModal";
 import { useDeleteRecipe, useRecipes, useRetryRecipe } from "./hooks";
+import { RECIPE_MAX_PAGE_SIZE, RECIPE_ROUTES } from "./constants";
 import { CATEGORY_LABELS } from "./labels";
 import { RecipeListItem } from "./RecipeListItem";
 import { RecipeRevisionModal } from "./RecipeRevisionModal";
@@ -36,7 +37,8 @@ export function RecipesScreen() {
   const [deleteTarget, setDeleteTarget] = useState<Recipe | null>(null);
   const deletePresence = useModalPresence(deleteTarget);
 
-  const recipes = useRecipes(category);
+  // Server paging (RECIPE-006 adds "더 보기"): until then one page of the largest size keeps the screen complete.
+  const recipes = useRecipes({ category, limit: RECIPE_MAX_PAGE_SIZE });
   // Always show the latest data (the list keeps polling while recipes are being collected).
   const revisionTarget = recipes.data?.find((r) => r.id === revisionTargetId) ?? null;
   const retry = useRetryRecipe();
@@ -151,7 +153,7 @@ export function RecipesScreen() {
                 recipe={recipe}
                 highlighted={recipe.id === highlightId}
                 retrying={retry.isPending && retry.variables === recipe.id}
-                onOpen={(r) => router.push(`/recipes/${encodeURIComponent(r.id)}`)}
+                onOpen={(r) => router.push(RECIPE_ROUTES.detail(r.id))}
                 onReview={(r) => setRevisionTargetId(r.id)}
                 onRetry={onRetry}
                 onDelete={(target) => requireAuth(() => setDeleteTarget(target))}

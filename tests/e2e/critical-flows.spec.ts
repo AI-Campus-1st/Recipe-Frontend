@@ -175,3 +175,53 @@ test("start cooking from home, complete, and skip the review", async ({ page }) 
   await page.getByRole("link", { name: "홈" }).click();
   await expect(page.getByLabel("요리 완료 상태")).toContainText("요리 완료");
 });
+
+test("like and cook another user's recipe, counts follow and persist", async ({ page }) => {
+  await freshStart(page, "/recipes");
+  await page.getByRole("button", { name: "잡채 상세 보기" }).click();
+  await expect(page).toHaveURL(/\/recipes\/r-c-japchae$/);
+  const stats = page.getByRole("list", { name: "레시피 집계" });
+  await expect(stats.getByLabel("추천 40개")).toBeVisible();
+  await expect(stats.getByLabel("조리 60회")).toBeVisible();
+
+  await page.getByRole("button", { name: "추천하기" }).click();
+  await expect(page.getByRole("button", { name: "추천함" })).toBeVisible();
+  await expect(stats.getByLabel("추천 41개")).toBeVisible();
+  const cooked = page.waitForResponse((r) => r.url().includes("/cook") && r.request().method() === "PUT");
+  await page.getByRole("button", { name: "조리했어요" }).click();
+  await expect(page.getByRole("button", { name: "조리함 ✓" })).toBeVisible();
+  await expect(stats.getByLabel("조리 61회")).toBeVisible();
+  expect((await cooked).ok()).toBe(true);
+
+  // Reload without `?scenario=` (which would reseed): the counts and both toggles persisted.
+  await page.goto("/recipes/r-c-japchae");
+  await expect(stats.getByLabel("추천 41개")).toBeVisible();
+  await expect(stats.getByLabel("조리 61회")).toBeVisible();
+  await page.getByRole("button", { name: "추천함" }).click();
+  await expect(stats.getByLabel("추천 40개")).toBeVisible();
+  await page.getByRole("button", { name: "조리함 ✓" }).click();
+  await expect(stats.getByLabel("조리 60회")).toBeVisible();
+});
+
+test("only the owner sees delete and change buttons", async ({ page }) => {
+  await freshStart(page, "/recipes");
+  const theirs = page.getByRole("listitem", { name: "잡채" });
+  await expect(theirs).toBeVisible();
+  await expect(theirs.getByRole("button", { name: "잡채 삭제" })).toHaveCount(0);
+
+  const mine = page.getByRole("listitem", { name: "감자조림" });
+  await mine.getByRole("button", { name: "감자조림 삭제" }).click();
+  await page.getByRole("dialog", { name: "레시피 삭제" }).getByRole("button", { name: "삭제" }).click();
+  await expect(page.getByText("레시피를 삭제했어요.")).toBeVisible();
+  await expect(mine).toHaveCount(0);
+});
+
+test("a guest sees the counts but is sent to login when pressing like", async ({ page }) => {
+  // The signed-in session from `beforeEach` is dropped before the first load.
+  await page.addInitScript(() => window.localStorage.removeItem("recipe.auth.session"));
+  await page.goto("/recipes/r-c-japchae?scenario=default");
+  await expect(page.getByRole("list", { name: "레시피 집계" }).getByLabel("추천 40개")).toBeVisible();
+  await expect(page.getByRole("button", { name: /삭제$/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "추천하기" }).click();
+  await expect(page).toHaveURL(/\/login\?next=%2Frecipes%2Fr-c-japchae/);
+});

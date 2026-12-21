@@ -11,7 +11,7 @@ import { errorMessage } from "@/lib/api/client";
 import { RECIPE_CATEGORIES, type Recipe, type RecipeCategory } from "@/lib/api/contracts";
 import { parseISODate, toISODate } from "@/lib/date";
 import { recipeTitle } from "@/lib/format";
-import { useRecipes } from "@/features/recipes/hooks";
+import { useMyRecipes } from "@/features/recipes/hooks";
 import { CATEGORY_LABELS } from "@/features/recipes/labels";
 import { filterRecipesByName } from "@/features/recipes/search";
 import { averageRating, lastCookedAt, RECIPE_SORT_LABELS, RECIPE_SORTS, sortRecipes, type RecipeSort } from "@/features/recipes/sort";
@@ -41,7 +41,7 @@ export function RecipePickerModal({ open, onClose, onExited, title, selectedIds,
   const [category, setCategory] = useState<RecipeCategory | null>(null);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<RecipeSort>("least_recent");
-  const recipes = useRecipes(null);
+  const recipes = useMyRecipes();
 
   const saved = useMemo(() => (recipes.data ?? []).filter((r) => r.status === "saved"), [recipes.data]);
   const visible = useMemo(() => {
