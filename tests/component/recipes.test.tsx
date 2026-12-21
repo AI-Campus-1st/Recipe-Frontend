@@ -2,13 +2,15 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
+import { RecipePickerModal } from "@/features/meal-plans/RecipePickerModal";
 import { AddRecipeModal } from "@/features/recipes/AddRecipeModal";
 import { RecipeDetailScreen } from "@/features/recipes/RecipeDetailScreen";
 import { RecipesScreen } from "@/features/recipes/RecipesScreen";
 import { routerMock } from "../router-mock";
 import { API_BASE_URL } from "@/lib/api/client";
 import { server } from "@/mocks/server";
-import { getTodayMeal } from "@/mocks/service";
+import { DEMO_ACCOUNT } from "@/mocks/db";
+import { createRecipe, getTodayMeal } from "@/mocks/service";
 import { renderWithProviders } from "../test-utils";
 import { signOutForTest } from "../auth-helpers";
 import { locationMock } from "../router-mock";
@@ -197,6 +199,72 @@ describe("RecipeDetailScreen stats and reactions (RECIPE-005)", () => {
   });
 });
 
+describe("meal recipe picker (RECIPE-006)", () => {
+  it("asks the server for the user's own recipes only", async () => {
+    renderWithProviders(<RecipePickerModal open onClose={() => {}} title="주 레시피 선택" selectedIds={[]} onSelect={() => {}} />);
+    expect(await screen.findByRole("button", { name: /제육볶음/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /잡채/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /비빔밥/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("RecipesScreen grade order, search and paging (RECIPE-006)", () => {
+  // Recipe cards only: the count rows inside them are list items too.
+  const cards = () => screen.getAllByRole("listitem").filter((li) => li.id.startsWith("recipe-"));
+  const titles = () => cards().map((li) => li.getAttribute("aria-label"));
+
+  it("orders by grade by default and switches with the sort chips", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<RecipesScreen />);
+    await screen.findByRole("listitem", { name: "김치볶음밥" });
+    expect(titles().slice(0, 3)).toEqual(["김치볶음밥", "비빔밥", "제육볶음"]);
+    expect(screen.getByRole("button", { name: "등급순" })).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(screen.getByRole("button", { name: "조리순" }));
+    await waitFor(() => expect(titles().slice(0, 3)).toEqual(["비빔밥", "제육볶음", "김치찌개"]));
+    await user.click(screen.getByRole("button", { name: "조회순" }));
+    await waitFor(() => expect(titles().slice(0, 3)).toEqual(["비빔밥", "제육볶음", "김치찌개"]));
+    expect(screen.getByRole("button", { name: "조회순" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "최신순" }));
+    // The two newest seeded recipes share a timestamp; the server breaks the tie by id.
+    await waitFor(() => expect(["어묵볶음", "이름 미확인 레시피"]).toContain(titles()[0]));
+  });
+
+  it("finds 김치 볶음밥 with 김치볶음밥 on the server and pages with 더 보기", async () => {
+    const user = userEvent.setup();
+    // 18 seeded + 5 more recipes: one full page (20) and a second one.
+    for (let i = 1; i <= 5; i++) createRecipe({ title: `추가 레시피 ${i}`, ingredients: [{ name: "물" }] }, DEMO_ACCOUNT.id);
+    renderWithProviders(<RecipesScreen />);
+    await screen.findByRole("listitem", { name: "김치볶음밥" });
+    expect(titles()).toHaveLength(20);
+    await user.click(screen.getByRole("button", { name: "더 보기" }));
+    await waitFor(() => expect(titles().length).toBeGreaterThan(20));
+    expect(screen.queryByRole("button", { name: "더 보기" })).not.toBeInTheDocument();
+
+    await user.type(screen.getByRole("searchbox", { name: "레시피 이름 검색" }), "김치 볶음밥");
+    await waitFor(() => expect(titles()).toEqual(["김치볶음밥"]));
+  });
+
+  it("limits the list to the user's own recipes on the 내 레시피 tab", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<RecipesScreen />);
+    await screen.findByRole("listitem", { name: "잡채" });
+    await user.click(screen.getByRole("button", { name: "내 레시피" }));
+    await waitFor(() => expect(screen.queryByRole("listitem", { name: "잡채" })).not.toBeInTheDocument());
+    expect(screen.getByRole("listitem", { name: "제육볶음" })).toBeInTheDocument();
+  });
+
+  it("hides the 내 레시피 tab from guests, who can still sort", async () => {
+    const user = userEvent.setup();
+    signOutForTest();
+    renderWithProviders(<RecipesScreen />);
+    await screen.findByRole("listitem", { name: "김치볶음밥" });
+    expect(screen.queryByRole("button", { name: "내 레시피" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "추천순" }));
+    await waitFor(() => expect(titles()[0]).toBe("비빔밥"));
+  });
+});
+
 describe("RecipesScreen", () => {
   it("shows grade, counts and the owner on each saved recipe", async () => {
     renderWithProviders(<RecipesScreen />);
@@ -247,9 +315,10 @@ describe("RecipesScreen", () => {
     const search = screen.getByRole("searchbox", { name: "레시피 이름 검색" });
 
     await user.type(search, "볶음");
-    expect(screen.getByRole("listitem", { name: "제육볶음" })).toBeInTheDocument();
+    // The search is debounced, so the old list stays until the server answers.
+    await waitFor(() => expect(screen.queryByRole("listitem", { name: "된장찌개" })).not.toBeInTheDocument());
+    expect(await screen.findByRole("listitem", { name: "제육볶음" })).toBeInTheDocument();
     expect(screen.getByRole("listitem", { name: "어묵볶음" })).toBeInTheDocument();
-    expect(screen.queryByRole("listitem", { name: "된장찌개" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "반찬" }));
     expect(await screen.findByRole("listitem", { name: "어묵볶음" })).toBeInTheDocument();
@@ -258,7 +327,7 @@ describe("RecipesScreen", () => {
 
     await user.clear(search);
     await user.type(search, "없는요리");
-    expect(screen.getByText("'없는요리' 이름의 레시피가 없어요")).toBeInTheDocument();
+    expect(await screen.findByText("'없는요리' 이름의 레시피가 없어요")).toBeInTheDocument();
     await user.click(screen.getAllByRole("button", { name: "검색어 지우기" })[0]);
     expect(search).toHaveValue("");
     expect(await screen.findByRole("listitem", { name: "어묵볶음" })).toBeInTheDocument();

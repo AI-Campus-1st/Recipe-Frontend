@@ -9,6 +9,13 @@ export const RECIPE_ROUTES = {
 
 /** `limit` of `GET /recipes` per page on the recipe list; the server allows 1–100 (default 50). */
 export const RECIPE_PAGE_SIZE = 20;
+/** Delay before typing in the search box becomes a `q` request. */
+export const RECIPE_SEARCH_DEBOUNCE_MS = 300;
+
+export const RECIPE_SCOPES = ["all", "mine"] as const;
+export type RecipeScope = (typeof RECIPE_SCOPES)[number];
+export const RECIPE_SCOPE_LABELS: Record<RecipeScope, string> = { all: "전체", mine: "내 레시피" };
+
 /** Largest page the server allows: used to load every own recipe for the meal pickers. */
 export const RECIPE_MAX_PAGE_SIZE = 100;
 
@@ -22,8 +29,8 @@ export const RECIPE_SORT_OPTION_LABELS: Record<RecipeSortKey, string> = {
   views: "조회순",
 };
 
-/** Chips shown on the recipe list, in order. `views` is accepted by the API but not offered here. */
-export const RECIPE_SORT_CHIPS: RecipeSortKey[] = ["grade", "newest", "likes", "cooks"];
+/** Chips shown on the recipe list, in order (every API sort key). */
+export const RECIPE_SORT_CHIPS: RecipeSortKey[] = ["grade", "newest", "likes", "cooks", "views"];
 
 /** Grade chip classes. The letter is always printed, so colour is never the only cue. `null` grade = still being tallied. */
 export const RECIPE_GRADE_STYLES: Record<RecipeGrade, string> = {

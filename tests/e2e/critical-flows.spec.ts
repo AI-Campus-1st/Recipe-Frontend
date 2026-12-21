@@ -225,3 +225,25 @@ test("a guest sees the counts but is sent to login when pressing like", async ({
   await page.getByRole("button", { name: "추천하기" }).click();
   await expect(page).toHaveURL(/\/login\?next=%2Frecipes%2Fr-c-japchae/);
 });
+
+test("recipe list is graded by default, re-sorts, searches on the server and filters my recipes", async ({ page }) => {
+  await freshStart(page, "/recipes");
+  const cards = page.locator("li[id^='recipe-']");
+  await expect(cards.first()).toHaveAttribute("aria-label", "김치볶음밥");
+  await expect(page.getByRole("button", { name: "등급순" })).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "조리순" }).click();
+  await expect(cards.first()).toHaveAttribute("aria-label", "비빔밥");
+
+  await page.getByRole("button", { name: "조회순" }).click();
+  await expect(cards.nth(1)).toHaveAttribute("aria-label", "제육볶음");
+
+  await page.getByRole("searchbox", { name: "레시피 이름 검색" }).fill("김치 볶음밥");
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toHaveAttribute("aria-label", "김치볶음밥");
+  await page.getByRole("button", { name: "검색어 지우기" }).first().click();
+
+  await page.getByRole("button", { name: "내 레시피" }).click();
+  await expect(page.getByRole("listitem", { name: "잡채" })).toHaveCount(0);
+  await expect(page.getByRole("listitem", { name: "제육볶음" })).toBeVisible();
+});
