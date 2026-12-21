@@ -222,6 +222,9 @@ describe("RecipesScreen grade order, search and paging (RECIPE-006)", () => {
 
     await user.click(screen.getByRole("button", { name: "조리순" }));
     await waitFor(() => expect(titles().slice(0, 3)).toEqual(["비빔밥", "제육볶음", "김치찌개"]));
+    await user.click(screen.getByRole("button", { name: "조회순" }));
+    await waitFor(() => expect(titles().slice(0, 3)).toEqual(["비빔밥", "제육볶음", "김치찌개"]));
+    expect(screen.getByRole("button", { name: "조회순" })).toHaveAttribute("aria-pressed", "true");
     await user.click(screen.getByRole("button", { name: "최신순" }));
     // The two newest seeded recipes share a timestamp; the server breaks the tie by id.
     await waitFor(() => expect(["어묵볶음", "이름 미확인 레시피"]).toContain(titles()[0]));

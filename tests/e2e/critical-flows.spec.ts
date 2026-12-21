@@ -235,6 +235,9 @@ test("recipe list is graded by default, re-sorts, searches on the server and fil
   await page.getByRole("button", { name: "조리순" }).click();
   await expect(cards.first()).toHaveAttribute("aria-label", "비빔밥");
 
+  await page.getByRole("button", { name: "조회순" }).click();
+  await expect(cards.nth(1)).toHaveAttribute("aria-label", "제육볶음");
+
   await page.getByRole("searchbox", { name: "레시피 이름 검색" }).fill("김치 볶음밥");
   await expect(cards).toHaveCount(1);
   await expect(cards.first()).toHaveAttribute("aria-label", "김치볶음밥");

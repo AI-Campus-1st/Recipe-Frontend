@@ -29,8 +29,8 @@ export const RECIPE_SORT_OPTION_LABELS: Record<RecipeSortKey, string> = {
   views: "조회순",
 };
 
-/** Chips shown on the recipe list, in order. `views` is accepted by the API but not offered here. */
-export const RECIPE_SORT_CHIPS: RecipeSortKey[] = ["grade", "newest", "likes", "cooks"];
+/** Chips shown on the recipe list, in order (every API sort key). */
+export const RECIPE_SORT_CHIPS: RecipeSortKey[] = ["grade", "newest", "likes", "cooks", "views"];
 
 /** Grade chip classes. The letter is always printed, so colour is never the only cue. `null` grade = still being tallied. */
 export const RECIPE_GRADE_STYLES: Record<RecipeGrade, string> = {
