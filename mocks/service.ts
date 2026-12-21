@@ -197,10 +197,11 @@ export function sourceKey(url: string): string | null {
   return `web:${host}${parsed.pathname.replace(/\/+$/, "")}${parsed.search}`;
 }
 
-export function listRecipes(category: string | null): Recipe[] {
+/** `savedOnly`: guests read saved recipes only (`API_SPEC.md` §2.0). */
+export function listRecipes(category: string | null, { savedOnly = false }: { savedOnly?: boolean } = {}): Recipe[] {
   advanceJobs();
   return getDb()
-    .recipes.filter((recipe) => !recipe.isDelete && (!category || recipe.category === category))
+    .recipes.filter((recipe) => !recipe.isDelete && (!savedOnly || recipe.status === "saved") && (!category || recipe.category === category))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .map(toRecipe);
 }
@@ -275,8 +276,10 @@ function requireRecipe(id: string): DbRecipe {
   return recipe;
 }
 
-export function getRecipe(id: string): Recipe {
-  return toRecipe(requireRecipe(id));
+export function getRecipe(id: string, { savedOnly = false }: { savedOnly?: boolean } = {}): Recipe {
+  const recipe = requireRecipe(id);
+  if (savedOnly && recipe.status !== "saved") throw notFound("레시피");
+  return toRecipe(recipe);
 }
 
 export function retryRecipe(id: string): Recipe {

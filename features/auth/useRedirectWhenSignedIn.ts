@@ -1,0 +1,18 @@
+"use client";
+
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
+import { AUTH_NEXT_PARAM, AUTH_ROUTES } from "@/lib/auth/constants";
+import { safeNextPath } from "@/services/auth";
+import { useAuth } from "./hooks";
+
+/** Login and sign-up screens leave for `?next=` (or home) as soon as a session exists. */
+export function useRedirectWhenSignedIn() {
+  const { isAuthenticated } = useAuth();
+  const router = useRouter();
+  const next = useSearchParams().get(AUTH_NEXT_PARAM);
+  useEffect(() => {
+    if (isAuthenticated) router.replace(safeNextPath(next) ?? AUTH_ROUTES.home);
+  }, [isAuthenticated, next, router]);
+  return { next, isAuthenticated };
+}

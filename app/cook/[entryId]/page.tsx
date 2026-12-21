@@ -1,3 +1,4 @@
+import { AuthGuard } from "@/features/auth/AuthGuard";
 import { CookScreen } from "@/features/cooking/CookScreen";
 
 export default async function CookPage({
@@ -9,5 +10,9 @@ export default async function CookPage({
 }) {
   const { entryId } = await params;
   const { recipe } = await searchParams;
-  return <CookScreen key={`${entryId}:${recipe ?? ""}`} entryId={decodeURIComponent(entryId)} recipeId={recipe} />;
+  return (
+    <AuthGuard>
+      <CookScreen key={`${entryId}:${recipe ?? ""}`} entryId={decodeURIComponent(entryId)} recipeId={recipe} />
+    </AuthGuard>
+  );
 }

@@ -1,6 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
+import { startSignedIn } from "./auth-session";
 
 /** Critical flows against the MSW-mocked app (`NEXT_PUBLIC_API_MOCKING=enabled`). */
+
+// These flows belong to a signed-in user; the guest and account flows are in auth.spec.ts.
+test.beforeEach(async ({ page }) => {
+  await startSignedIn(page);
+});
 
 async function freshStart(page: Page, path = "/") {
   // `?scenario=default` reseeds the mock database so every test starts from the same fixtures.

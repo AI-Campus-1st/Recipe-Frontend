@@ -13,6 +13,8 @@ import { cn } from "@/lib/cn";
 import { errorMessage } from "@/lib/api/client";
 import { RECIPE_CATEGORIES, type Recipe, type RecipeCategory } from "@/lib/api/contracts";
 import { recipeTitle } from "@/lib/format";
+import { AuthStatus } from "@/features/auth/AuthStatus";
+import { useRequireAuth } from "@/features/auth/hooks";
 import { AddRecipeModal } from "./AddRecipeModal";
 import { useDeleteRecipe, useRecipes, useRetryRecipe } from "./hooks";
 import { CATEGORY_LABELS } from "./labels";
@@ -28,6 +30,8 @@ export function RecipesScreen() {
   const [category, setCategory] = useState<RecipeCategory | null>(null);
   const [nameQuery, setNameQuery] = useState("");
   const [addOpen, setAddOpen] = useState(false);
+  const requireAuth = useRequireAuth();
+  const openAdd = () => requireAuth(() => setAddOpen(true));
   const [revisionTargetId, setRevisionTargetId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Recipe | null>(null);
   const deletePresence = useModalPresence(deleteTarget);
@@ -67,7 +71,7 @@ export function RecipesScreen() {
 
   return (
     <>
-      <ScreenHeader title="레시피" />
+      <ScreenHeader title="레시피" trailing={<AuthStatus />} />
 
       <div className="sticky top-[var(--app-header-height)] z-20 bg-canvas">
         <div role="group" aria-label="카테고리" className="flex gap-2 overflow-x-auto px-5 pt-3 pb-2 [scrollbar-width:none]">
@@ -127,7 +131,7 @@ export function RecipesScreen() {
           <EmptyState
             title={category ? `${CATEGORY_LABELS[category]} 레시피가 없어요` : "저장된 레시피가 없어요"}
             description="레시피 URL을 추가하면 식단에 사용할 수 있어요."
-            action={<Button onClick={() => setAddOpen(true)}>레시피 추가</Button>}
+            action={<Button onClick={openAdd}>레시피 추가</Button>}
           />
         ) : visibleRecipes.length === 0 ? (
           <EmptyState
@@ -150,14 +154,14 @@ export function RecipesScreen() {
                 onOpen={(r) => router.push(`/recipes/${encodeURIComponent(r.id)}`)}
                 onReview={(r) => setRevisionTargetId(r.id)}
                 onRetry={onRetry}
-                onDelete={setDeleteTarget}
+                onDelete={(target) => requireAuth(() => setDeleteTarget(target))}
               />
             ))}
           </ul>
         )}
       </section>
 
-      <FloatingActionButton label="레시피 추가" onClick={() => setAddOpen(true)} />
+      <FloatingActionButton label="레시피 추가" onClick={openAdd} />
       <AddRecipeModal open={addOpen} onClose={() => setAddOpen(false)} />
       <RecipeRevisionModal recipe={revisionTarget} onClose={() => setRevisionTargetId(null)} />
       <Modal
