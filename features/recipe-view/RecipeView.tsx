@@ -30,6 +30,8 @@ interface RecipeViewProps {
   /** Caption above the ingredient list, e.g. "2인분 기준 필요량". */
   ingredientsCaption: string;
   ingredients: Array<Omit<RecipeIngredient, "ingredientId"> & { substitutedFrom?: string | null }>;
+  /** Rendered right under the summary (e.g. like and cooked buttons on the recipe detail). */
+  actions?: ReactNode;
   /** Rendered between the reviews and the ingredients (e.g. side/main recipe links). */
   children?: ReactNode;
 }
@@ -43,6 +45,7 @@ export function RecipeView({
   logs,
   ingredientsCaption,
   ingredients,
+  actions,
   children,
 }: RecipeViewProps) {
   const title = recipeTitle(recipe.title);
@@ -57,6 +60,7 @@ export function RecipeView({
           <StatusBadge tone="neutral">{formatMinutes(recipe.cookMinutes)}</StatusBadge>
           {meta}
         </div>
+        {actions && <div className="mt-3 flex flex-col gap-3">{actions}</div>}
       </section>
 
       <section aria-labelledby="steps-title">

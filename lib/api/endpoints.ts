@@ -16,8 +16,10 @@ import type {
   MealPlanEntry,
   MonthSummary,
   Recipe,
-  RecipeCategory,
+  RecipeCookResponse,
   RecipeCreateRequest,
+  RecipeLikeResponse,
+  RecipeListParams,
   RecipeSummary,
   RefreshRequest,
   SetDayMealRequest,
@@ -34,6 +36,19 @@ import type {
 
 const enc = encodeURIComponent;
 
+/** `?q=…&sort=…` for `GET /recipes`; unset values are left out so the server defaults apply. */
+function recipeListQuery({ q, category, mine, sort, limit, offset }: RecipeListParams): string {
+  const query = new URLSearchParams();
+  if (q?.trim()) query.set("q", q.trim());
+  if (category) query.set("category", category);
+  if (mine) query.set("mine", "true");
+  if (sort) query.set("sort", sort);
+  if (limit !== undefined) query.set("limit", String(limit));
+  if (offset) query.set("offset", String(offset));
+  const text = query.toString();
+  return text ? `?${text}` : "";
+}
+
 /** Account endpoints (AUTH-002, API_SPEC.md §11). Session handling lives in `lib/api/client.ts` and `features/auth`. */
 export const authApi = {
   signup: (body: AuthCredentials) => apiRequest<AuthSession>(AUTH_API_PATHS.signup, { method: "POST", body }),
@@ -44,8 +59,7 @@ export const authApi = {
 };
 
 export const recipesApi = {
-  list: (category?: RecipeCategory | null) =>
-    apiRequest<Recipe[]>(`/recipes${category ? `?category=${enc(category)}` : ""}`),
+  list: (params: RecipeListParams = {}) => apiRequest<Recipe[]>(`/recipes${recipeListQuery(params)}`),
   detail: (id: string) => apiRequest<Recipe>(`/recipes/${enc(id)}`),
   import: (body: ImportRecipeRequest) => apiRequest<Recipe>("/recipes/import", { method: "POST", body }),
   retry: (id: string) => apiRequest<Recipe>(`/recipes/${enc(id)}/retry`, { method: "POST" }),
@@ -55,6 +69,12 @@ export const recipesApi = {
   remove: (id: string) => apiRequest<void>(`/recipes/${enc(id)}`, { method: "DELETE" }),
   /** Manual input (RECIPE-001, §2.8). */
   create: (body: RecipeCreateRequest) => apiRequest<Recipe>("/recipes", { method: "POST", body }),
+  /* RECIPE-005: counted once per account (API_SPEC.md §12) */
+  recordView: (id: string) => apiRequest<void>(`/recipes/${enc(id)}/views`, { method: "POST" }),
+  like: (id: string) => apiRequest<RecipeLikeResponse>(`/recipes/${enc(id)}/like`, { method: "PUT" }),
+  unlike: (id: string) => apiRequest<RecipeLikeResponse>(`/recipes/${enc(id)}/like`, { method: "DELETE" }),
+  cook: (id: string) => apiRequest<RecipeCookResponse>(`/recipes/${enc(id)}/cook`, { method: "PUT" }),
+  uncook: (id: string) => apiRequest<RecipeCookResponse>(`/recipes/${enc(id)}/cook`, { method: "DELETE" }),
 };
 
 export const sideDishesApi = {

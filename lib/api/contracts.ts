@@ -83,6 +83,51 @@ export interface CookingLogSummary {
   memo: string | null;
 }
 
+/** `GET /recipes` sort keys (API_SPEC.md §2.1). `grade` is the server default. */
+export const RECIPE_SORT_KEYS = ["grade", "likes", "cooks", "views", "newest"] as const;
+export type RecipeSortKey = (typeof RECIPE_SORT_KEYS)[number];
+
+export const RECIPE_GRADES = ["S", "A", "B", "C", "D"] as const;
+export type RecipeGrade = (typeof RECIPE_GRADES)[number];
+
+/** Per-account counts plus the server-computed grade (API_SPEC.md §12). */
+export interface RecipeStats {
+  viewCount: number;
+  likeCount: number;
+  cookCount: number;
+  /** 0–100, one decimal. */
+  score: number;
+  /** `null` while there is no view and no cook yet ("집계 중"). */
+  grade: RecipeGrade | null;
+}
+
+/** The requester's own state; `Recipe.me` is `null` for guests. */
+export interface RecipeMe {
+  liked: boolean;
+  cooked: boolean;
+}
+
+export interface RecipeLikeResponse {
+  liked: boolean;
+  likeCount: number;
+}
+
+export interface RecipeCookResponse {
+  cooked: boolean;
+  cookCount: number;
+}
+
+/** Query of `GET /recipes` (API_SPEC.md §2.1). `limit` 1–100 (default 50), `offset` ≥ 0. */
+export interface RecipeListParams {
+  q?: string;
+  category?: RecipeCategory | null;
+  /** Own recipes only; needs an account. */
+  mine?: boolean;
+  sort?: RecipeSortKey;
+  limit?: number;
+  offset?: number;
+}
+
 export interface Recipe {
   id: string;
   /** `null` for a manually entered recipe without a reference link (§2.8). */
@@ -99,6 +144,14 @@ export interface Recipe {
   uncertainFields: string[];
   failureReason: string | null;
   cookingLogs: CookingLogSummary[];
+  ownerId: string;
+  /** `null` when the owner has no profile. */
+  ownerUsername: string | null;
+  /** Whether the requester owns it (`false` for guests). Gates edit/delete in the UI; the server enforces it. */
+  isMine: boolean;
+  stats: RecipeStats;
+  /** `null` for guests. */
+  me: RecipeMe | null;
   createdAt: ISODateTime;
 }
 

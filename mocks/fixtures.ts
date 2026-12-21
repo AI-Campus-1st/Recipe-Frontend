@@ -152,6 +152,79 @@ export const SAVED_RECIPES: RecipeFixture[] = [
   },
 ];
 
+/** Recipes of another seeded account, readable by everyone but not usable in meals (RECIPE-005). */
+export const COMMUNITY_RECIPES: RecipeFixture[] = [
+  {
+    id: "r-c-bibimbap",
+    title: "비빔밥",
+    sourceUrl: "https://www.10000recipe.com/recipe/6900001",
+    category: "main",
+    baseServings: 2,
+    cookMinutes: 35,
+    ingredients: [ing("밥", 2, "공기"), ing("시금치", 100, "g"), ing("고추장", 2, "큰술"), ing("계란", 2, "개")],
+    steps: ["나물을 무친다.", "밥 위에 나물과 계란 프라이를 올린다.", "고추장을 넣고 비빈다."],
+  },
+  {
+    id: "r-c-kimchi-stew",
+    title: "김치찌개",
+    sourceUrl: "https://www.10000recipe.com/recipe/6900002",
+    category: "soup",
+    baseServings: 2,
+    cookMinutes: 30,
+    ingredients: [ing("김치", 300, "g"), ing("돼지고기", 200, "g"), ing("두부", 0.5, "모")],
+    steps: ["김치와 돼지고기를 볶는다.", "물을 붓고 끓인 뒤 두부를 넣는다."],
+  },
+  {
+    id: "r-c-japchae",
+    title: "잡채",
+    sourceUrl: "https://www.10000recipe.com/recipe/6900003",
+    category: "side",
+    baseServings: 4,
+    cookMinutes: 40,
+    ingredients: [ing("당면", 200, "g"), ing("시금치", 100, "g"), ing("간장", 3, "큰술")],
+    steps: ["당면을 삶는다.", "채소를 볶아 간장 양념에 버무린다."],
+  },
+  {
+    id: "r-c-tteokbokki",
+    title: "떡볶이",
+    sourceUrl: "https://www.10000recipe.com/recipe/6900004",
+    category: "simple",
+    baseServings: 2,
+    cookMinutes: 20,
+    ingredients: [ing("떡", 300, "g"), ing("고추장", 2, "큰술"), ing("어묵", 2, "장")],
+    steps: ["양념 물을 끓인다.", "떡과 어묵을 넣고 졸인다."],
+  },
+];
+
+/**
+ * Counts of other accounts that already viewed / liked / cooked each seeded recipe (`likedCooked` = both).
+ * Fixed numbers, so grades and the `grade` sort order are deterministic in mocks and tests.
+ */
+export interface RecipeSeedStats {
+  views: number;
+  likes: number;
+  cooks: number;
+  likedCooked: number;
+}
+
+export const SEED_STATS: Record<string, RecipeSeedStats> = {
+  "r-kimchi-rice": { views: 300, likes: 200, cooks: 150, likedCooked: 146 },
+  "r-jeyuk": { views: 410, likes: 220, cooks: 200, likedCooked: 170 },
+  "r-doenjang": { views: 260, likes: 60, cooks: 90, likedCooked: 40 },
+  "r-seaweed-soup": { views: 40, likes: 10, cooks: 10, likedCooked: 5 },
+  "r-cream-pasta": { views: 150, likes: 12, cooks: 35, likedCooked: 8 },
+  "r-dakgalbi": { views: 90, likes: 8, cooks: 18, likedCooked: 4 },
+  "r-bulgogi-set": { views: 5, likes: 1, cooks: 0, likedCooked: 0 },
+  "r-egg-roll": { views: 200, likes: 90, cooks: 80, likedCooked: 50 },
+  "r-spinach": { views: 60, likes: 5, cooks: 12, likedCooked: 2 },
+  "r-potato": { views: 25, likes: 3, cooks: 4, likedCooked: 1 },
+  "r-cucumber": { views: 30, likes: 9, cooks: 9, likedCooked: 5 },
+  "r-c-bibimbap": { views: 500, likes: 280, cooks: 300, likedCooked: 250 },
+  "r-c-kimchi-stew": { views: 380, likes: 150, cooks: 200, likedCooked: 125 },
+  "r-c-japchae": { views: 120, likes: 40, cooks: 60, likedCooked: 36 },
+  "r-c-tteokbokki": { views: 15, likes: 2, cooks: 0, likedCooked: 0 },
+};
+
 /** Templates the mock "extractor" returns for imported URLs. Some values are intentionally unknown. */
 export const EXTRACTION_TEMPLATES: Array<Omit<RecipeFixture, "id" | "sourceUrl"> & { uncertainFields: string[] }> = [
   {

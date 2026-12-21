@@ -24,6 +24,11 @@ const recipe = (id: string, createdAt: string, cookingLogs: CookingLogSummary[] 
   uncertainFields: [],
   failureReason: null,
   cookingLogs,
+  ownerId: "u-demo",
+  ownerUsername: "demo_cook",
+  isMine: true,
+  stats: { viewCount: 0, likeCount: 0, cookCount: 0, score: 0, grade: null },
+  me: { liked: false, cooked: false },
   createdAt,
 });
 

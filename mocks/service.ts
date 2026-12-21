@@ -12,7 +12,11 @@ import type {
   MealPlanEntry,
   MonthSummary,
   Recipe,
+  RecipeCookResponse,
   RecipeCreateRequest,
+  RecipeLikeResponse,
+  RecipeListParams,
+  RecipeSortKey,
   RecipeSummary,
   ScaledIngredient,
   SetDayMealRequest,
@@ -25,11 +29,12 @@ import type {
   Unit,
   WeeklyMealPlan,
 } from "@/lib/api/contracts";
-import { RATING_MAX, RATING_MIN, RECIPE_CATEGORIES } from "@/lib/api/contracts";
+import { RATING_MAX, RATING_MIN, RECIPE_CATEGORIES, RECIPE_SORT_KEYS } from "@/lib/api/contracts";
 import { addDays, monthOf, startOfWeek, todayISO, weeksOfMonth } from "@/lib/date";
 import { scaleQuantity } from "@/services/scaling";
 import { aggregateShoppingItems, carryOverChecked, normalizeIngredientName, type ShoppingSourceInput } from "@/services/shopping";
-import { ensureIngredient, getDb, linkIngredients, nextId, persist, UNITS, type DbEntry, type DbRecipe } from "./db";
+import { COMMUNITY_ACCOUNT, ensureIngredient, getDb, linkIngredients, nextId, persist, UNITS, type DbEntry, type DbReaction, type DbRecipe } from "./db";
+import { computeRecipeStats, gradePriors, type RecipeTally } from "./grade";
 import { EXTRACTION_TEMPLATES, REVISED_INGREDIENTS, SUBSTITUTE_RULES, SUPPORTED_HOSTS } from "./fixtures";
 
 export class MockHttpError extends Error {
@@ -41,6 +46,7 @@ export class MockHttpError extends Error {
   }
 }
 
+const NO_SEED_STATS = { views: 0, likes: 0, cooks: 0, likedCooked: 0 };
 const IMPORT_DURATION_MS = process.env.NODE_ENV === "test" ? 0 : 2500;
 
 /* ---------- Mapping ---------- */
@@ -59,8 +65,52 @@ function isActive(recipe: DbRecipe | undefined): recipe is DbRecipe {
   return !!recipe && !recipe.isDelete;
 }
 
-function isSavedActive(recipe: DbRecipe | undefined): recipe is DbRecipe {
+/** Saved, not deleted, and usable in the user's meals. The mock meal data is single-tenant: only the seeded community account's recipes are left out. */
+function isPlannable(recipe: DbRecipe | undefined): recipe is DbRecipe {
+  return isActive(recipe) && recipe.status === "saved" && recipe.ownerId !== COMMUNITY_ACCOUNT.id;
+}
+
+/** Public = readable by everyone and counted in grades (`API_SPEC.md` §2.0, §12). */
+function isPublic(recipe: DbRecipe | undefined): recipe is DbRecipe {
   return isActive(recipe) && recipe.status === "saved";
+}
+
+/** Public recipes plus the viewer's own recipes in any status. */
+function isVisibleTo(recipe: DbRecipe | undefined, viewerId: string | null): recipe is DbRecipe {
+  if (!isActive(recipe)) return false;
+  return recipe.status === "saved" || (viewerId !== null && recipe.ownerId === viewerId);
+}
+
+/* ---------- Counts and grade (RECIPE-005, `API_SPEC.md` §12) ---------- */
+
+function reactionsOf(recipeId: string): DbReaction[] {
+  return getDb().reactions.filter((r) => r.recipeId === recipeId);
+}
+
+function tallyOf(recipe: DbRecipe): RecipeTally {
+  const reactions = reactionsOf(recipe.id);
+  const { views, likes, cooks, likedCooked } = recipe.seedStats;
+  return {
+    views: views + reactions.filter((r) => r.viewed).length,
+    likes: likes + reactions.filter((r) => r.liked).length,
+    cooks: cooks + reactions.filter((r) => r.cooked).length,
+    likedCooked: likedCooked + reactions.filter((r) => r.liked && r.cooked).length,
+  };
+}
+
+function currentPriors() {
+  return gradePriors(getDb().recipes.filter(isPublic).map(tallyOf));
+}
+
+/** The viewer's reaction row; created on first write. */
+function reactionFor(recipeId: string, userId: string): DbReaction {
+  const db = getDb();
+  let reaction = db.reactions.find((r) => r.recipeId === recipeId && r.userId === userId);
+  if (!reaction) {
+    reaction = { recipeId, userId, viewed: false, liked: false, cooked: false };
+    db.reactions.push(reaction);
+  }
+  return reaction;
 }
 
 function logsForRecipe(recipeId: string): CookingLogSummary[] {
@@ -70,7 +120,11 @@ function logsForRecipe(recipeId: string): CookingLogSummary[] {
     .map(({ id, mealDate, completedAt, rating, memo }) => ({ id, mealDate, completedAt, rating, memo }));
 }
 
-function toRecipe(recipe: DbRecipe): Recipe {
+/** `viewerId` decides `isMine`, `me` and the owner-only fields (`cookingLogs`, `failureReason`, `uncertainFields`). */
+function toRecipe(recipe: DbRecipe, viewerId: string | null, priors = currentPriors()): Recipe {
+  const isMine = viewerId !== null && recipe.ownerId === viewerId;
+  const reaction = viewerId ? getDb().reactions.find((r) => r.recipeId === recipe.id && r.userId === viewerId) : undefined;
+  const owner = getDb().accounts.find((a) => a.id === recipe.ownerId);
   return {
     id: recipe.id,
     sourceUrl: recipe.sourceUrl,
@@ -82,9 +136,14 @@ function toRecipe(recipe: DbRecipe): Recipe {
     cookMinutes: recipe.cookMinutes,
     ingredients: recipe.ingredients,
     steps: recipe.steps,
-    uncertainFields: recipe.uncertainFields,
-    failureReason: recipe.failureReason,
-    cookingLogs: logsForRecipe(recipe.id),
+    uncertainFields: isMine ? recipe.uncertainFields : [],
+    failureReason: isMine ? recipe.failureReason : null,
+    cookingLogs: isMine ? logsForRecipe(recipe.id) : [],
+    ownerId: recipe.ownerId,
+    ownerUsername: owner?.username ?? null,
+    isMine,
+    stats: computeRecipeStats(tallyOf(recipe), priors),
+    me: viewerId ? { liked: reaction?.liked ?? false, cooked: reaction?.cooked ?? false } : null,
     createdAt: recipe.createdAt,
   };
 }
@@ -197,17 +256,59 @@ export function sourceKey(url: string): string | null {
   return `web:${host}${parsed.pathname.replace(/\/+$/, "")}${parsed.search}`;
 }
 
-/** `savedOnly`: guests read saved recipes only (`API_SPEC.md` §2.0). */
-export function listRecipes(category: string | null, { savedOnly = false }: { savedOnly?: boolean } = {}): Recipe[] {
+const LIST_LIMIT_DEFAULT = 50;
+const LIST_LIMIT_MAX = 100;
+
+const searchKey = (value: string) => value.normalize("NFC").toLowerCase().replace(/\s+/g, "");
+
+/** `API_SPEC.md` §2.1 order: grade → score, cooks, likes, views desc; `likes`/`cooks`/`views` → that count desc, then grade order; always `createdAt desc, id` last. */
+function compareRecipes(sort: RecipeSortKey): (a: Recipe, b: Recipe) => number {
+  const byGrade = (a: Recipe, b: Recipe) =>
+    b.stats.score - a.stats.score ||
+    b.stats.cookCount - a.stats.cookCount ||
+    b.stats.likeCount - a.stats.likeCount ||
+    b.stats.viewCount - a.stats.viewCount;
+  const count = { likes: "likeCount", cooks: "cookCount", views: "viewCount" } as const;
+  const primary =
+    sort === "newest"
+      ? () => 0
+      : sort === "grade"
+        ? byGrade
+        : (a: Recipe, b: Recipe) => b.stats[count[sort]] - a.stats[count[sort]] || byGrade(a, b);
+  return (a, b) => primary(a, b) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id);
+}
+
+/** `GET /recipes`: everyone's saved recipes plus the viewer's own, filtered, sorted and paged like the server. */
+export function listRecipes(viewerId: string | null, params: RecipeListParams = {}): Recipe[] {
+  const { q, category, mine = false, sort = "grade", limit = LIST_LIMIT_DEFAULT, offset = 0 } = params;
+  const fieldErrors: Record<string, string> = {};
+  if (category && !(RECIPE_CATEGORIES as readonly string[]).includes(category)) fieldErrors.category = "허용되지 않은 분류입니다.";
+  if (!(RECIPE_SORT_KEYS as readonly string[]).includes(sort)) fieldErrors.sort = "허용되지 않은 정렬입니다.";
+  if (!Number.isInteger(limit) || limit < 1 || limit > LIST_LIMIT_MAX) fieldErrors.limit = "limit 은 1~100 이어야 합니다.";
+  if (!Number.isInteger(offset) || offset < 0) fieldErrors.offset = "offset 은 0 이상이어야 합니다.";
+  if (Object.keys(fieldErrors).length > 0) {
+    throw new MockHttpError(422, { code: "validation_error", message: "입력값을 확인해 주세요.", fieldErrors });
+  }
+  if (mine && !viewerId) throw new MockHttpError(401, { code: "unauthorized", message: "로그인이 필요합니다." });
+
   advanceJobs();
+  const key = searchKey(q ?? "");
+  const priors = currentPriors();
   return getDb()
-    .recipes.filter((recipe) => !recipe.isDelete && (!savedOnly || recipe.status === "saved") && (!category || recipe.category === category))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .map(toRecipe);
+    .recipes.filter(
+      (recipe) =>
+        isVisibleTo(recipe, viewerId) &&
+        (!mine || recipe.ownerId === viewerId) &&
+        (!category || recipe.category === category) &&
+        (!key || (recipe.title !== null && searchKey(recipe.title).includes(key))),
+    )
+    .map((recipe) => toRecipe(recipe, viewerId, priors))
+    .sort(compareRecipes(sort))
+    .slice(offset, offset + limit);
 }
 
 /** `restored` = a soft-deleted recipe of the same source came back (HTTP 200 instead of 202). */
-export function importRecipe({ url, title }: ImportRecipeRequest): { recipe: Recipe; restored: boolean } {
+export function importRecipe({ url, title }: ImportRecipeRequest, viewerId: string): { recipe: Recipe; restored: boolean } {
   const trimmed = url?.trim() ?? "";
   let parsed: URL | null = null;
   try {
@@ -231,7 +332,8 @@ export function importRecipe({ url, title }: ImportRecipeRequest): { recipe: Rec
     });
   }
   const db = getDb();
-  const sameSource = db.recipes.filter((r) => r.sourceUrl !== null && sourceKey(r.sourceUrl) === key);
+  // Duplicates are per owner (API_SPEC.md §2.0).
+  const sameSource = db.recipes.filter((r) => r.ownerId === viewerId && r.sourceUrl !== null && sourceKey(r.sourceUrl) === key);
   const active = sameSource.find((r) => !r.isDelete);
   const deleted = sameSource.filter((r) => r.isDelete);
   // Soft-deleted recipes of the same source are restored as they were, without a new import job.
@@ -244,9 +346,11 @@ export function importRecipe({ url, title }: ImportRecipeRequest): { recipe: Rec
       details: { existingRecipe: summary(active, active.id) },
     });
   }
-  if (deleted.length > 0) return { recipe: toRecipe(deleted[0]), restored: true };
+  if (deleted.length > 0) return { recipe: toRecipe(deleted[0], viewerId), restored: true };
   const recipe: DbRecipe = {
     id: nextId("r"),
+    ownerId: viewerId,
+    seedStats: NO_SEED_STATS,
     sourceUrl: trimmed,
     title: title?.trim() || null,
     imageUrl: null,
@@ -266,7 +370,7 @@ export function importRecipe({ url, title }: ImportRecipeRequest): { recipe: Rec
   };
   db.recipes.push(recipe);
   persist();
-  return { recipe: toRecipe(recipe), restored: false };
+  return { recipe: toRecipe(recipe, viewerId), restored: false };
 }
 
 function requireRecipe(id: string): DbRecipe {
@@ -276,14 +380,29 @@ function requireRecipe(id: string): DbRecipe {
   return recipe;
 }
 
-export function getRecipe(id: string, { savedOnly = false }: { savedOnly?: boolean } = {}): Recipe {
-  const recipe = requireRecipe(id);
-  if (savedOnly && recipe.status !== "saved") throw notFound("레시피");
-  return toRecipe(recipe);
+/** Readable recipe, else 404 (other users' unsaved recipes look missing). */
+function requireVisibleRecipe(id: string, viewerId: string | null): DbRecipe {
+  advanceJobs();
+  const recipe = findRecipe(id);
+  if (!isVisibleTo(recipe, viewerId)) throw notFound("레시피");
+  return recipe;
 }
 
-export function retryRecipe(id: string): Recipe {
-  const recipe = requireRecipe(id);
+/** Changes are the owner's only: someone else's public recipe → 403, anything not readable → 404 (API_SPEC.md §2.0). */
+function requireOwnedRecipe(id: string, viewerId: string): DbRecipe {
+  const recipe = requireVisibleRecipe(id, viewerId);
+  if (recipe.ownerId !== viewerId) {
+    throw new MockHttpError(403, { code: "forbidden", message: "내 레시피만 변경할 수 있습니다." });
+  }
+  return recipe;
+}
+
+export function getRecipe(id: string, viewerId: string | null): Recipe {
+  return toRecipe(requireVisibleRecipe(id, viewerId), viewerId);
+}
+
+export function retryRecipe(id: string, viewerId: string): Recipe {
+  const recipe = requireOwnedRecipe(id, viewerId);
   if (recipe.status !== "failed") {
     throw new MockHttpError(409, { code: "conflict", message: "수집 실패 상태에서만 재시도할 수 있습니다." });
   }
@@ -291,11 +410,11 @@ export function retryRecipe(id: string): Recipe {
   recipe.status = "importing";
   recipe.job = { readyAt: Date.now() + IMPORT_DURATION_MS, outcome: plannedOutcome(recipe.sourceUrl ?? "", recipe.attempts), revised: false };
   persist();
-  return toRecipe(recipe);
+  return toRecipe(recipe, viewerId);
 }
 
-export function requestRevision(id: string, comment: string | undefined): Recipe {
-  const recipe = requireRecipe(id);
+export function requestRevision(id: string, comment: string | undefined, viewerId: string): Recipe {
+  const recipe = requireOwnedRecipe(id, viewerId);
   if (recipe.status !== "needs_review" && recipe.status !== "failed") {
     throw new MockHttpError(409, { code: "conflict", message: "확인 필요 또는 수집 실패 상태에서만 수정을 요청할 수 있습니다." });
   }
@@ -312,11 +431,11 @@ export function requestRevision(id: string, comment: string | undefined): Recipe
   recipe.status = "importing";
   recipe.job = { readyAt: Date.now() + IMPORT_DURATION_MS, outcome: "needs_review", revised: true };
   persist();
-  return toRecipe(recipe);
+  return toRecipe(recipe, viewerId);
 }
 
-export function confirmRecipe(id: string): Recipe {
-  const recipe = requireRecipe(id);
+export function confirmRecipe(id: string, viewerId: string): Recipe {
+  const recipe = requireOwnedRecipe(id, viewerId);
   if (recipe.status !== "needs_review") {
     throw new MockHttpError(409, { code: "conflict", message: "확인 필요 상태의 레시피만 확인 처리할 수 있습니다." });
   }
@@ -329,11 +448,11 @@ export function confirmRecipe(id: string): Recipe {
   recipe.status = "saved";
   recipe.uncertainFields = [];
   persist();
-  return toRecipe(recipe);
+  return toRecipe(recipe, viewerId);
 }
 
-export function deleteRecipe(id: string): void {
-  const recipe = requireRecipe(id);
+export function deleteRecipe(id: string, viewerId: string): void {
+  const recipe = requireOwnedRecipe(id, viewerId);
   const db = getDb();
   const today = todayISO();
   const inUse = db.entries.some(
@@ -347,6 +466,40 @@ export function deleteRecipe(id: string): void {
   recipe.sideDishIds = [];
   for (const other of db.recipes) other.sideDishIds = other.sideDishIds.filter((sid) => sid !== recipe.id);
   persist();
+}
+
+/* ---------- View, like and cook (RECIPE-005, API_SPEC.md §12) ---------- */
+
+const OWN_RECIPE_LIKE_MESSAGE = "내 레시피는 추천할 수 없습니다.";
+
+/** `POST /recipes/{id}/views`: the account's first view counts; the owner's views are not counted. Always 204. */
+export function recordRecipeView(id: string, viewerId: string): void {
+  const recipe = requireVisibleRecipe(id, viewerId);
+  if (!isPublic(recipe)) throw notFound("레시피");
+  if (recipe.ownerId === viewerId) return;
+  reactionFor(id, viewerId).viewed = true;
+  persist();
+}
+
+/** `PUT|DELETE /recipes/{id}/like`: idempotent. Recommending also records the view, so likes never exceed views. */
+export function setRecipeLike(id: string, viewerId: string, liked: boolean): RecipeLikeResponse {
+  const recipe = requireVisibleRecipe(id, viewerId);
+  if (!isPublic(recipe)) throw notFound("레시피");
+  if (liked && recipe.ownerId === viewerId) throw new MockHttpError(403, { code: "forbidden", message: OWN_RECIPE_LIKE_MESSAGE });
+  const reaction = reactionFor(id, viewerId);
+  reaction.liked = liked;
+  if (liked) reaction.viewed = true;
+  persist();
+  return { liked, likeCount: tallyOf(recipe).likes };
+}
+
+/** `PUT|DELETE /recipes/{id}/cook`: idempotent; the owner may cook their own recipe. */
+export function setRecipeCook(id: string, viewerId: string, cooked: boolean): RecipeCookResponse {
+  const recipe = requireVisibleRecipe(id, viewerId);
+  if (!isPublic(recipe)) throw notFound("레시피");
+  reactionFor(id, viewerId).cooked = cooked;
+  persist();
+  return { cooked, cookCount: tallyOf(recipe).cooks };
 }
 
 /* ---------- Side dishes (F-04) ---------- */
@@ -396,7 +549,7 @@ export function recommendSideDishes(recipeId: string, limit = 3): SideDishRecomm
   const recipe = requireRecipe(recipeId);
   const linked = (id: string) => recipe.sideDishIds.includes(id);
   const candidates = getDb()
-    .recipes.filter((r) => r.id !== recipe.id && isSavedActive(r) && (r.category === "side" || r.category === "soup" || r.category === "sauce"))
+    .recipes.filter((r) => r.id !== recipe.id && isPlannable(r) && (r.category === "side" || r.category === "soup" || r.category === "sauce"))
     .sort((a, b) => Number(linked(b.id)) - Number(linked(a.id)))
     .slice(0, limit)
     .map((side) => ({
@@ -450,7 +603,7 @@ export function getMonthSummary(month: string): MonthSummary {
 function mainCandidates(cookMinutes: number, excludeIds: string[] = []): DbRecipe[] {
   return getDb().recipes.filter(
     (recipe) =>
-      isSavedActive(recipe) &&
+      isPlannable(recipe) &&
       recipe.category !== "side" &&
       recipe.category !== "sauce" &&
       recipe.cookMinutes !== null &&
@@ -461,7 +614,7 @@ function mainCandidates(cookMinutes: number, excludeIds: string[] = []): DbRecip
 
 /** Mock "AI" side recommendation: only saved recipes the user linked before. */
 function recommendSides(main: DbRecipe): string[] {
-  return main.sideDishIds.filter((id) => isSavedActive(findRecipe(id))).slice(0, 1);
+  return main.sideDishIds.filter((id) => isPlannable(findRecipe(id))).slice(0, 1);
 }
 
 function pickLeastUsed(candidates: DbRecipe[], weekStart: string, seed: number): DbRecipe {
@@ -502,7 +655,7 @@ export function generateMealPlan({ days, comment }: GenerateMealPlanRequest): Ge
   }
   assertNotGenerating(weekStart);
   const db = getDb();
-  const hasSaved = db.recipes.some(isSavedActive);
+  const hasSaved = db.recipes.some(isPlannable);
   const results: GenerateDayResult[] = [];
 
   days.forEach((day, index) => {
@@ -622,9 +775,9 @@ export function setDayMeal(date: string, request: Partial<SetDayMealRequest>): M
   }
   assertNotPast(date);
   const sideIds = [...new Set(sideRecipeIds.map(String))];
-  if (typeof mainRecipeId !== "string" || !isSavedActive(findRecipe(mainRecipeId))) throw invalidRecipe("mainRecipeId");
+  if (typeof mainRecipeId !== "string" || !isPlannable(findRecipe(mainRecipeId))) throw invalidRecipe("mainRecipeId");
   if (sideIds.includes(mainRecipeId)) throw invalidRecipe("sideRecipeIds", "주 레시피를 곁들임으로 함께 선택할 수 없습니다.");
-  if (sideIds.some((id) => !isSavedActive(findRecipe(id)))) throw invalidRecipe("sideRecipeIds");
+  if (sideIds.some((id) => !isPlannable(findRecipe(id)))) throw invalidRecipe("sideRecipeIds");
   const weekStart = startOfWeek(date);
   assertNotGenerating(weekStart);
   const db = getDb();
@@ -726,7 +879,7 @@ export function getTodayMeal(): TodayMealResponse {
   return {
     date,
     meal: entry ? getMealDetail(entry.id) : null,
-    hasSavedRecipes: db.recipes.some(isSavedActive),
+    hasSavedRecipes: db.recipes.some(isPlannable),
   };
 }
 
@@ -977,7 +1130,7 @@ function isHttpUrl(value: string): boolean {
 }
 
 /** `POST /recipes`: saved right away, no review step. */
-export function createRecipe(body: Partial<RecipeCreateRequest>): Recipe {
+export function createRecipe(body: Partial<RecipeCreateRequest>, viewerId: string): Recipe {
   const fieldErrors: Record<string, string> = {};
   const title = typeof body.title === "string" ? body.title.trim() : "";
   if (!title) fieldErrors.title = "레시피명을 입력해 주세요.";
@@ -1003,6 +1156,8 @@ export function createRecipe(body: Partial<RecipeCreateRequest>): Recipe {
   if (parsed.some((p) => !p.parsed)) uncertainFields.push("ingredients");
   const recipe: DbRecipe = {
     id,
+    ownerId: viewerId,
+    seedStats: NO_SEED_STATS,
     sourceUrl,
     title,
     imageUrl,
@@ -1026,5 +1181,5 @@ export function createRecipe(body: Partial<RecipeCreateRequest>): Recipe {
   };
   db.recipes.push(recipe);
   persist();
-  return toRecipe(recipe);
+  return toRecipe(recipe, viewerId);
 }

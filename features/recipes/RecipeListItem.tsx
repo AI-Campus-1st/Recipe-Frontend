@@ -10,6 +10,8 @@ import type { Recipe } from "@/lib/api/contracts";
 import { formatMinutes, recipeTitle } from "@/lib/format";
 import { CookingLogItem } from "@/features/recipe-view/CookingLogItem";
 import { CATEGORY_LABELS, STATUS_BADGE } from "./labels";
+import { RecipeGradeBadge } from "./RecipeGradeBadge";
+import { RecipeStatsRow } from "./RecipeStatsRow";
 
 interface RecipeListItemProps {
   recipe: Recipe;
@@ -27,6 +29,8 @@ export function RecipeListItem({ recipe, highlighted, retrying, onOpen, onReview
   const badge = STATUS_BADGE[recipe.status];
   // Recipes still being collected or reviewed have no confirmed detail to show yet.
   const openable = recipe.status === "saved";
+  // Changing a recipe is the owner's only: other users' saved recipes are read-only.
+  const owned = recipe.isMine;
 
   const summary = (
     <>
@@ -34,7 +38,9 @@ export function RecipeListItem({ recipe, highlighted, retrying, onOpen, onReview
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <h3 className="truncate pr-9 text-body-lg font-semibold text-ink">{title}</h3>
         <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
+          {/* A saved recipe of someone else needs no status; the grade takes its place. */}
+          {owned || recipe.status !== "saved" ? <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge> : null}
+          {recipe.status === "saved" && <RecipeGradeBadge recipeGrade={recipe.stats} />}
           {recipe.status === "saved" && (
             <span className="text-caption text-muted">
               {recipe.category ? `${CATEGORY_LABELS[recipe.category]} · ` : ""}
@@ -42,6 +48,10 @@ export function RecipeListItem({ recipe, highlighted, retrying, onOpen, onReview
             </span>
           )}
         </div>
+        {recipe.status === "saved" && <RecipeStatsRow recipeStats={recipe.stats} />}
+        {recipe.status === "saved" && !owned && recipe.ownerUsername && (
+          <p className="truncate text-caption text-muted">작성자 {recipe.ownerUsername}</p>
+        )}
         {recipe.status === "importing" && <p className="truncate text-caption text-muted">{recipe.sourceUrl}</p>}
         {recipe.status === "failed" && (
           <p className="text-caption text-body">
@@ -75,24 +85,26 @@ export function RecipeListItem({ recipe, highlighted, retrying, onOpen, onReview
         ) : (
           <div className="flex gap-3">{summary}</div>
         )}
-        <button
-          type="button"
-          aria-label={`${title} 삭제`}
-          onClick={() => onDelete(recipe)}
-          className="absolute -top-2 -right-2 flex size-11 items-center justify-center rounded-full text-muted hover:bg-surface-soft hover:text-error"
-        >
-          <Trash2 className="size-4" aria-hidden />
-        </button>
+        {owned && (
+          <button
+            type="button"
+            aria-label={`${title} 삭제`}
+            onClick={() => onDelete(recipe)}
+            className="absolute -top-2 -right-2 flex size-11 items-center justify-center rounded-full text-muted hover:bg-surface-soft hover:text-error"
+          >
+            <Trash2 className="size-4" aria-hidden />
+          </button>
+        )}
       </div>
 
-      {recipe.status === "needs_review" && (
+      {owned && recipe.status === "needs_review" && (
         <div className="mt-3 flex">
           <Button size="sm" variant="secondary" className="flex-1" onClick={() => onReview(recipe)}>
             정보 확인하기
           </Button>
         </div>
       )}
-      {recipe.status === "failed" && (
+      {owned && recipe.status === "failed" && (
         <div className="mt-3 flex gap-2 [&>*]:flex-1">
           <Button size="sm" variant="secondary" onClick={() => onRetry(recipe)} loading={retrying}>
             재시도
