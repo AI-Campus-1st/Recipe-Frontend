@@ -2,7 +2,7 @@
 
 import { Search, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/Button";
 import { FloatingActionButton } from "@/components/FloatingActionButton";
 import { Modal, useModalPresence } from "@/components/Modal";
@@ -11,17 +11,27 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { cn } from "@/lib/cn";
 import { errorMessage } from "@/lib/api/client";
-import { RECIPE_CATEGORIES, type Recipe, type RecipeCategory } from "@/lib/api/contracts";
+import { RECIPE_CATEGORIES, type Recipe, type RecipeCategory, type RecipeSortKey } from "@/lib/api/contracts";
 import { recipeTitle } from "@/lib/format";
+import { useAuth } from "@/features/auth/hooks";
 import { AuthStatus } from "@/features/auth/AuthStatus";
 import { useRequireAuth } from "@/features/auth/hooks";
 import { AddRecipeModal } from "./AddRecipeModal";
-import { useDeleteRecipe, useRecipes, useRetryRecipe } from "./hooks";
-import { RECIPE_MAX_PAGE_SIZE, RECIPE_ROUTES } from "./constants";
+import { useDebouncedValue, useDeleteRecipe, useRecipes, useRetryRecipe } from "./hooks";
+import {
+  DEFAULT_RECIPE_SORT,
+  RECIPE_PAGE_SIZE,
+  RECIPE_ROUTES,
+  RECIPE_SCOPE_LABELS,
+  RECIPE_SCOPES,
+  RECIPE_SEARCH_DEBOUNCE_MS,
+  RECIPE_SORT_CHIPS,
+  RECIPE_SORT_OPTION_LABELS,
+  type RecipeScope,
+} from "./constants";
 import { CATEGORY_LABELS } from "./labels";
 import { RecipeListItem } from "./RecipeListItem";
 import { RecipeRevisionModal } from "./RecipeRevisionModal";
-import { filterRecipesByName } from "./search";
 
 export function RecipesScreen() {
   const router = useRouter();
@@ -30,6 +40,11 @@ export function RecipesScreen() {
   const toast = useToast();
   const [category, setCategory] = useState<RecipeCategory | null>(null);
   const [nameQuery, setNameQuery] = useState("");
+  const [sort, setSort] = useState<RecipeSortKey>(DEFAULT_RECIPE_SORT);
+  const [scope, setScope] = useState<RecipeScope>("all");
+  const { isAuthenticated } = useAuth();
+  const mine = isAuthenticated && scope === "mine";
+  const q = useDebouncedValue(nameQuery.trim(), RECIPE_SEARCH_DEBOUNCE_MS);
   const [addOpen, setAddOpen] = useState(false);
   const requireAuth = useRequireAuth();
   const openAdd = () => requireAuth(() => setAddOpen(true));
@@ -37,13 +52,12 @@ export function RecipesScreen() {
   const [deleteTarget, setDeleteTarget] = useState<Recipe | null>(null);
   const deletePresence = useModalPresence(deleteTarget);
 
-  // Server paging (RECIPE-006 adds "더 보기"): until then one page of the largest size keeps the screen complete.
-  const recipes = useRecipes({ category, limit: RECIPE_MAX_PAGE_SIZE });
+  // Search, sort and paging all run on the server (`GET /recipes`); "더 보기" loads the next page.
+  const recipes = useRecipes({ q, category, mine, sort, limit: RECIPE_PAGE_SIZE });
   // Always show the latest data (the list keeps polling while recipes are being collected).
   const revisionTarget = recipes.data?.find((r) => r.id === revisionTargetId) ?? null;
   const retry = useRetryRecipe();
   const remove = useDeleteRecipe();
-  const visibleRecipes = useMemo(() => filterRecipesByName(recipes.data ?? [], nameQuery), [recipes.data, nameQuery]);
 
   // Scroll to a recipe opened from the duplicate-URL notice.
   useEffect(() => {
@@ -76,6 +90,24 @@ export function RecipesScreen() {
       <ScreenHeader title="레시피" trailing={<AuthStatus />} />
 
       <div className="sticky top-[var(--app-header-height)] z-20 bg-canvas">
+        {isAuthenticated && (
+          <div role="group" aria-label="범위" className="flex gap-2 px-5 pt-3">
+            {RECIPE_SCOPES.map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={scope === value}
+                onClick={() => setScope(value)}
+                className={cn(
+                  "min-h-11 rounded-full border px-4 text-label",
+                  scope === value ? "border-secondary bg-primary-soft text-ink" : "border-hairline bg-canvas text-body",
+                )}
+              >
+                {RECIPE_SCOPE_LABELS[value]}
+              </button>
+            ))}
+          </div>
+        )}
         <div role="group" aria-label="카테고리" className="flex gap-2 overflow-x-auto px-5 pt-3 pb-2 [scrollbar-width:none]">
           {[null, ...RECIPE_CATEGORIES].map((value) => {
             const selected = category === value;
@@ -94,6 +126,22 @@ export function RecipesScreen() {
               </button>
             );
           })}
+        </div>
+        <div role="group" aria-label="정렬" className="flex gap-2 overflow-x-auto px-5 pb-2 [scrollbar-width:none]">
+          {RECIPE_SORT_CHIPS.map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={sort === value}
+              onClick={() => setSort(value)}
+              className={cn(
+                "min-h-9 shrink-0 rounded-sm border px-3 text-caption",
+                sort === value ? "border-secondary bg-primary-soft text-ink" : "border-hairline bg-canvas text-body",
+              )}
+            >
+              {RECIPE_SORT_OPTION_LABELS[value]}
+            </button>
+          ))}
         </div>
         <div role="search" className="px-5 pb-3">
           <div className="relative">
@@ -129,15 +177,9 @@ export function RecipesScreen() {
           <LoadingState label="레시피를 불러오는 중" />
         ) : recipes.isError ? (
           <ErrorState message={errorMessage(recipes.error)} onRetry={() => recipes.refetch()} retrying={recipes.isFetching} />
-        ) : recipes.data.length === 0 ? (
+        ) : recipes.data.length === 0 && q ? (
           <EmptyState
-            title={category ? `${CATEGORY_LABELS[category]} 레시피가 없어요` : "저장된 레시피가 없어요"}
-            description="레시피 URL을 추가하면 식단에 사용할 수 있어요."
-            action={<Button onClick={openAdd}>레시피 추가</Button>}
-          />
-        ) : visibleRecipes.length === 0 ? (
-          <EmptyState
-            title={`'${nameQuery.trim()}' 이름의 레시피가 없어요`}
+            title={`'${q}' 이름의 레시피가 없어요`}
             description="다른 이름으로 찾거나 검색어를 지워 주세요."
             action={
               <Button variant="secondary" onClick={() => setNameQuery("")}>
@@ -145,9 +187,15 @@ export function RecipesScreen() {
               </Button>
             }
           />
+        ) : recipes.data.length === 0 ? (
+          <EmptyState
+            title={category ? `${CATEGORY_LABELS[category]} 레시피가 없어요` : mine ? "내 레시피가 없어요" : "저장된 레시피가 없어요"}
+            description="레시피 URL을 추가하면 식단에 사용할 수 있어요."
+            action={<Button onClick={openAdd}>레시피 추가</Button>}
+          />
         ) : (
           <ul className="flex flex-col gap-3">
-            {visibleRecipes.map((recipe) => (
+            {recipes.data.map((recipe) => (
               <RecipeListItem
                 key={recipe.id}
                 recipe={recipe}
@@ -160,6 +208,13 @@ export function RecipesScreen() {
               />
             ))}
           </ul>
+        )}
+        {recipes.isSuccess && recipes.hasNextPage && (
+          <div className="mt-4 flex">
+            <Button variant="secondary" className="flex-1" onClick={() => recipes.fetchNextPage()} loading={recipes.isFetchingNextPage}>
+              더 보기
+            </Button>
+          </div>
         )}
       </section>
 
