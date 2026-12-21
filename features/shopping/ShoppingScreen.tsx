@@ -8,7 +8,7 @@ import { useToast } from "@/components/Toast";
 import { WeeklyStatus } from "@/components/WeeklyStatus";
 import { errorMessage } from "@/lib/api/client";
 import type { ShoppingItem } from "@/lib/api/contracts";
-import { useIsGenerating, useMonthSummary, useWeeklyPlan } from "@/features/meal-plans/hooks";
+import { useMonthSummary } from "@/features/meal-plans/hooks";
 import { useWeekNavigation } from "@/features/meal-plans/useWeekNavigation";
 import { useSetItemChecked, useShoppingList } from "./hooks";
 import { ShoppingItemRow } from "./ShoppingItemRow";
@@ -17,9 +17,7 @@ import { SubstituteModal } from "./SubstituteModal";
 export function ShoppingScreen() {
   const toast = useToast();
   const nav = useWeekNavigation();
-  const plan = useWeeklyPlan(nav.weekStart);
   const monthSummary = useMonthSummary(nav.month);
-  const generating = useIsGenerating();
   const list = useShoppingList(nav.weekStart);
   const setChecked = useSetItemChecked(nav.weekStart);
   const [substituteItem, setSubstituteItem] = useState<ShoppingItem | null>(null);
@@ -39,9 +37,6 @@ export function ShoppingScreen() {
       <div className="page-x flex flex-col gap-4 pt-4">
         <WeeklyStatus
           weekStart={nav.weekStart}
-          status={plan.data?.generation.status ?? "none"}
-          generating={generating}
-          unassignedCount={plan.data?.generation.failedDates.length ?? 0}
           month={nav.month}
           monthWeeks={monthSummary.data?.weeks}
           onSelectWeek={nav.selectWeek}

@@ -1,5 +1,5 @@
 import type { RecipeCategory, RecipeIngredient, RecipeStatus, Unit } from "@/lib/api/contracts";
-import { addDays, defaultCookMinutes, startOfWeek, todayISO, weekDates } from "@/lib/date";
+import { addDays, startOfWeek, todayISO, weekDates } from "@/lib/date";
 import { normalizeIngredientName } from "@/services/shopping";
 import { COMMUNITY_RECIPES, SAVED_RECIPES, SEED_STATS, type RecipeSeedStats } from "./fixtures";
 
@@ -38,7 +38,6 @@ export interface DbEntry {
   mainRecipeId: string;
   sideRecipeIds: string[];
   servings: number;
-  cookMinutesLimit: number;
   completedAt: string | null;
   cookingLogId: string | null;
 }
@@ -102,7 +101,6 @@ export interface DbState {
   substitutions: DbSubstitution[];
   /** `${weekStart}:${itemId}` */
   checked: string[];
-  generation: Record<string, { status: "generating" | "partial" | "complete" | "failed"; failedDates: string[] }>;
   seq: number;
 }
 
@@ -178,7 +176,7 @@ export interface SeedOptions {
 }
 
 export function createSeed({ now = new Date(), empty = false }: SeedOptions = {}): DbState {
-  const base: DbState = { accounts: [DEMO_ACCOUNT, COMMUNITY_ACCOUNT], reactions: [], ingredients: [], recipes: [], entries: [], logs: [], substitutions: [], checked: [], generation: {}, seq: 100 };
+  const base: DbState = { accounts: [DEMO_ACCOUNT, COMMUNITY_ACCOUNT], reactions: [], ingredients: [], recipes: [], entries: [], logs: [], substitutions: [], checked: [], seq: 100 };
   if (empty) return base;
 
   const createdAt = new Date(now.getTime() - 7 * 86400000).toISOString();
@@ -248,7 +246,6 @@ export function createSeed({ now = new Date(), empty = false }: SeedOptions = {}
       mainRecipeId,
       sideRecipeIds,
       servings,
-      cookMinutesLimit: defaultCookMinutes(date),
       completedAt: null,
       cookingLogId: null,
     });
@@ -272,15 +269,12 @@ export function createSeed({ now = new Date(), empty = false }: SeedOptions = {}
       mainRecipeId,
       sideRecipeIds: [],
       servings: 2,
-      cookMinutesLimit: defaultCookMinutes(date),
       completedAt,
       cookingLogId: logId,
     });
     base.logs.push({ id: logId, entryId, recipeId: mainRecipeId, mealDate: date, completedAt, rating, memo });
   }
 
-  base.generation[weekStart] = { status: "complete", failedDates: [] };
-  base.generation[prevWeek] = { status: "complete", failedDates: [] };
   return base;
 }
 

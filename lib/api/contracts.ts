@@ -196,7 +196,7 @@ export interface SideDishRecommendationResponse {
   candidates: SideDishCandidate[];
 }
 
-/* ---------- Meal plans (F-02, F-03, F-08, F-10) ---------- */
+/* ---------- Meal plans (F-08, F-10) ---------- */
 
 export interface MealPlanEntry {
   id: string;
@@ -204,49 +204,15 @@ export interface MealPlanEntry {
   mainRecipe: RecipeSummary;
   sideRecipes: RecipeSummary[];
   servings: number;
-  cookMinutesLimit: number;
   completedAt: ISODateTime | null;
   /** Current completion log of the main recipe. */
   cookingLogId: string | null;
 }
 
-export type GenerationStatus = "none" | "generating" | "partial" | "complete" | "failed";
-
 export interface WeeklyMealPlan {
   weekStart: ISODate;
   weekEnd: ISODate;
   entries: MealPlanEntry[];
-  generation: {
-    status: GenerationStatus;
-    failedDates: ISODate[];
-  };
-}
-
-export interface GenerateDayRequest {
-  date: ISODate;
-  servings: number;
-  cookMinutes: number;
-}
-
-export interface GenerateMealPlanRequest {
-  days: GenerateDayRequest[];
-  /** Optional user request applied to every generated day (e.g. "국물 요리 위주로"). */
-  comment?: string;
-}
-
-export interface GenerateDayResult {
-  date: ISODate;
-  status: "success" | "failed";
-  reason: string | null;
-}
-
-export interface GenerateMealPlanResponse {
-  results: GenerateDayResult[];
-  plan: WeeklyMealPlan;
-}
-
-export interface RegenerateMealRequest {
-  comment?: string;
 }
 
 /* MEAL-001: manual day meal (`PUT /meal-plans/days/{date}`) */

@@ -130,10 +130,4 @@ describe("recipe ownership (mock of API_SPEC.md §2.0)", () => {
     }
     expect(api.getRecipe("r-c-japchae", DEMO).isMine).toBe(false);
   });
-
-  it("keeps other users' recipes out of the meal plan", () => {
-    const week = api.generateMealPlan({ days: [{ date: "2099-01-05", servings: 2, cookMinutes: 60 }] });
-    const ids = week.plan.entries.map((e) => e.mainRecipe.id);
-    expect(ids.every((id) => !id.startsWith("r-c-"))).toBe(true);
-  });
 });

@@ -17,11 +17,12 @@ test("add a recipe, confirm it, and see it saved", async ({ page }) => {
   await freshStart(page, "/recipes");
   await page.getByRole("button", { name: "레시피 추가" }).last().click();
   const dialog = page.getByRole("dialog", { name: "레시피 추가" });
-  await dialog.getByLabel(/레시피 URL/).fill("https://www.10000recipe.com/recipe/e2e-1");
+  await dialog.getByLabel(/레시피 URL/).fill("https://www.10000recipe.com/recipe/7000001");
   await dialog.getByRole("button", { name: "추가" }).click();
   await expect(page.getByText("레시피 수집을 시작했어요.", { exact: false })).toBeVisible();
 
-  // Newest first: the imported recipe is the first list item.
+  // The list is graded by default; sort by newest so the imported recipe is the first list item.
+  await page.getByRole("group", { name: "정렬" }).getByRole("button", { name: "최신순" }).click();
   const item = page.getByRole("list").first().getByRole("listitem").first();
   await expect(item.getByText("수집 중")).toBeVisible();
   // Polling moves it to 확인 필요 once collection finishes. This fixture extracts no ingredients.
@@ -45,26 +46,6 @@ test("add a recipe, confirm it, and see it saved", async ({ page }) => {
   await expect(page).toHaveURL(/\/recipes\/r-jeyuk$/);
   await expect(page.getByRole("heading", { level: 2, name: "제육볶음" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "재료" })).toBeVisible();
-});
-
-test("generate a meal plan for next week", async ({ page }) => {
-  await freshStart(page, "/weekly");
-  // The header has no week navigation; weeks are picked from the month week strip.
-  await page.getByRole("list", { name: /주차$/ }).getByRole("button", { name: /식단 없음$/ }).first().click();
-  await expect(page.getByText("이번 주 식단이 없어요")).toBeVisible();
-  await page.getByRole("button", { name: "주간 식단 생성" }).click();
-
-  const dialog = page.getByRole("dialog", { name: "주간 식단 생성" });
-  const switches = dialog.getByRole("switch");
-  await expect(switches).toHaveCount(7);
-  // Keep only the first two days on.
-  for (let i = 2; i < 7; i += 1) await switches.nth(i).click();
-  await dialog.getByRole("button", { name: "식단 생성" }).click();
-
-  await expect(page.getByText("2일 식단을 생성했어요.")).toBeVisible();
-  await expect(page.getByText("전체 생성 완료")).toBeVisible();
-  const days = page.getByRole("list", { name: "날짜별 식단" }).getByRole("listitem");
-  await expect(days.filter({ hasText: "식단 없음" })).toHaveCount(5);
 });
 
 test("day meal: create with an unchecked linked side, edit, undo completion, delete; past days locked", async ({ page }) => {

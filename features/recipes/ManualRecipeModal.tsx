@@ -193,9 +193,6 @@ export function ManualRecipeModal({ open, onClose, onExited }: ManualRecipeModal
               error={errors.cookMinutes}
             />
           </div>
-          {!errors.cookMinutes && (
-            <p className="-mt-3 text-caption text-muted">조리 시간을 비워 두면 AI 주간 식단 자동 생성 후보에서 빠져요.</p>
-          )}
 
           <IngredientRows
             rows={form.ingredients}

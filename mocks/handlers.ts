@@ -3,13 +3,11 @@ import type {
   ApplySubstituteRequest,
   AuthCredentials,
   CookingReviewRequest,
-  GenerateMealPlanRequest,
   ImportRecipeRequest,
   RecipeCategory,
   RecipeCreateRequest,
   RecipeSortKey,
   RefreshRequest,
-  RegenerateMealRequest,
   RevisionRequest,
   SetDayMealRequest,
   SideDishRecommendationRequest,
@@ -170,16 +168,6 @@ export const handlers = [
   /* Meal plans */
   http.get(url("/meal-plans/weeks/:weekStart"), route(({ params }) => HttpResponse.json(api.getWeeklyPlan(String(params.weekStart))))),
   http.get(url("/meal-plans/months/:month"), route(({ params }) => HttpResponse.json(api.getMonthSummary(String(params.month))))),
-  http.post(
-    url("/meal-plans/generate"),
-    route(async ({ request }) => HttpResponse.json(api.generateMealPlan(await body<GenerateMealPlanRequest>(request)))),
-  ),
-  http.post(
-    url("/meal-plans/entries/:id/regenerate"),
-    route(async ({ params, request }) =>
-      HttpResponse.json(api.regenerateMeal(String(params.id), (await body<RegenerateMealRequest>(request)).comment)),
-    ),
-  ),
   http.get(url("/meal-plans/entries/:id"), route(({ params }) => HttpResponse.json(api.getMealDetail(String(params.id))))),
   http.post(
     url("/meal-plans/entries/:id/complete"),

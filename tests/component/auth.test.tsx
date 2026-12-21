@@ -97,13 +97,13 @@ describe("SignupScreen", () => {
 
 describe("AuthGuard", () => {
   it("sends guests to the login screen with the current path", async () => {
-    window.history.pushState({}, "", "/weekly?create=today");
+    window.history.pushState({}, "", "/weekly?week=2026-12-14");
     renderWithProviders(
       <AuthGuard>
         <p>비밀 화면</p>
       </AuthGuard>,
     );
-    await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith("/login?next=%2Fweekly%3Fcreate%3Dtoday"));
+    await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith("/login?next=%2Fweekly%3Fweek%3D2026-12-14"));
     expect(screen.queryByText("비밀 화면")).not.toBeInTheDocument();
   });
 
