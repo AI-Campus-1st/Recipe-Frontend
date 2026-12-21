@@ -19,6 +19,9 @@ export type ApiErrorCode =
   | "conflict"
   | "no_candidates"
   | "unauthorized"
+  | "forbidden"
+  | "invalid_credentials"
+  | "username_taken"
   | "server_error";
 
 export interface ApiErrorBody {
@@ -28,6 +31,32 @@ export interface ApiErrorBody {
   fieldErrors?: Record<string, string>;
   /** Extra payload, e.g. the existing recipe for `duplicate_recipe`. */
   details?: unknown;
+}
+
+/* ---------- Auth (AUTH-002, API_SPEC.md §11) ---------- */
+
+export interface AuthUser {
+  id: string;
+  /** `null` for an account without a profile (created in the Supabase dashboard). */
+  username: string | null;
+}
+
+export interface AuthSession {
+  accessToken: string;
+  refreshToken: string;
+  /** Access token expiry, Unix seconds. */
+  expiresAt: number;
+  user: AuthUser;
+}
+
+/** Body of `POST /auth/signup` and `POST /auth/login`. */
+export interface AuthCredentials {
+  username: string;
+  password: string;
+}
+
+export interface RefreshRequest {
+  refreshToken: string;
 }
 
 /* ---------- Recipes (F-01, F-11) ---------- */

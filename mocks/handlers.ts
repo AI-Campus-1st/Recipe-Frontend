@@ -1,16 +1,19 @@
 import { delay, http, HttpResponse, type HttpResponseResolver } from "msw";
 import type {
   ApplySubstituteRequest,
+  AuthCredentials,
   CookingReviewRequest,
   GenerateMealPlanRequest,
   ImportRecipeRequest,
   RecipeCreateRequest,
+  RefreshRequest,
   RegenerateMealRequest,
   RevisionRequest,
   SetDayMealRequest,
   SideDishRecommendationRequest,
 } from "@/lib/api/contracts";
 import { API_BASE_URL } from "@/lib/api/client";
+import * as auth from "./auth";
 import { currentScenario } from "./db";
 import * as api from "./service";
 
@@ -29,6 +32,10 @@ function route(resolver: HttpResponseResolver): HttpResponseResolver {
       return HttpResponse.json({ code: "unauthorized", message: "로그인이 필요합니다." }, { status: 401 });
     }
     try {
+      const { method } = info.request;
+      const { pathname } = new URL(info.request.url);
+      const path = pathname.slice(new URL(API_BASE_URL).pathname.replace(/\/$/, "").length);
+      if (!auth.isPublicRoute(method, path)) auth.requireViewer(info.request.headers.get("authorization"));
       return await resolver(info);
     } catch (error) {
       if (error instanceof api.MockHttpError) return HttpResponse.json(error.body, { status: error.status });
@@ -46,10 +53,20 @@ async function body<T>(request: Request): Promise<T> {
 }
 
 export const handlers = [
+  /* Auth (AUTH-002) */
+  http.post(url("/auth/signup"), route(async ({ request }) => HttpResponse.json(auth.signup(await body<AuthCredentials>(request)), { status: 201 }))),
+  http.post(url("/auth/login"), route(async ({ request }) => HttpResponse.json(auth.login(await body<AuthCredentials>(request))))),
+  http.post(url("/auth/refresh"), route(async ({ request }) => HttpResponse.json(auth.refresh((await body<RefreshRequest>(request)).refreshToken)))),
+  http.get(url("/auth/me"), route(({ request }) => HttpResponse.json(auth.me(request.headers.get("authorization"))))),
+  http.post(url("/auth/logout"), route(() => new HttpResponse(null, { status: 204 }))),
+
   /* Recipes */
   http.get(
     url("/recipes"),
-    route(({ request }) => HttpResponse.json(api.listRecipes(new URL(request.url).searchParams.get("category")))),
+    route(({ request }) => {
+      const guest = !auth.viewerOf(request.headers.get("authorization"));
+      return HttpResponse.json(api.listRecipes(new URL(request.url).searchParams.get("category"), { savedOnly: guest }));
+    }),
   ),
   /* RECIPE-001: manual input */
   http.post(
@@ -63,7 +80,10 @@ export const handlers = [
       return HttpResponse.json(recipe, { status: restored ? 200 : 202 });
     }),
   ),
-  http.get(url("/recipes/:id"), route(({ params }) => HttpResponse.json(api.getRecipe(String(params.id))))),
+  http.get(url("/recipes/:id"), route(({ params, request }) => {
+      const guest = !auth.viewerOf(request.headers.get("authorization"));
+      return HttpResponse.json(api.getRecipe(String(params.id), { savedOnly: guest }));
+    }),),
   http.post(url("/recipes/:id/retry"), route(({ params }) => HttpResponse.json(api.retryRecipe(String(params.id)), { status: 202 }))),
   http.post(
     url("/recipes/:id/revision-requests"),

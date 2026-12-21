@@ -6,6 +6,7 @@ import { RecipeCard } from "@/components/RecipeCard";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { errorMessage } from "@/lib/api/client";
 import { formatMinutes, formatServings, recipeTitle } from "@/lib/format";
+import { useAuth } from "@/features/auth/hooks";
 import { RecipeScreenFallback, RecipeView } from "@/features/recipe-view/RecipeView";
 import { useRecipe, useSideDishes } from "./hooks";
 import { CATEGORY_LABELS } from "./labels";
@@ -16,6 +17,7 @@ export const recipeHref = (recipeId: string) => `/recipes/${encodeURIComponent(r
 /** Saved recipe detail opened from the recipe list (no meal context, so no `요리 완료`). */
 export function RecipeDetailScreen({ recipeId }: { recipeId: string }) {
   const recipe = useRecipe(recipeId);
+  const { isAuthenticated } = useAuth();
 
   if (recipe.isPending) return <RecipeScreenFallback title="레시피 상세" loading />;
   if (recipe.isError) {
@@ -47,7 +49,7 @@ export function RecipeDetailScreen({ recipeId }: { recipeId: string }) {
         ingredientsCaption={`${formatServings(data.baseServings)} 기준 필요량`}
         ingredients={data.ingredients}
       >
-        <SideDishSection recipeId={data.id} />
+        {isAuthenticated && <SideDishSection recipeId={data.id} />}
       </RecipeView>
     </>
   );

@@ -1,6 +1,10 @@
+import { AUTH_API_PATHS } from "@/lib/auth/constants";
 import { apiRequest } from "./client";
 import type {
   ApplySubstituteRequest,
+  AuthCredentials,
+  AuthSession,
+  AuthUser,
   CompleteMealResponse,
   CookingLogSummary,
   CookingReviewRequest,
@@ -15,6 +19,7 @@ import type {
   RecipeCategory,
   RecipeCreateRequest,
   RecipeSummary,
+  RefreshRequest,
   SetDayMealRequest,
   ShoppingList,
   SideDishRecommendationRequest,
@@ -28,6 +33,15 @@ import type {
 /** All FastAPI endpoints used by the app. UI code goes through feature hooks, not this file directly. */
 
 const enc = encodeURIComponent;
+
+/** Account endpoints (AUTH-002, API_SPEC.md §11). Session handling lives in `lib/api/client.ts` and `features/auth`. */
+export const authApi = {
+  signup: (body: AuthCredentials) => apiRequest<AuthSession>(AUTH_API_PATHS.signup, { method: "POST", body }),
+  login: (body: AuthCredentials) => apiRequest<AuthSession>(AUTH_API_PATHS.login, { method: "POST", body }),
+  refresh: (body: RefreshRequest) => apiRequest<AuthSession>(AUTH_API_PATHS.refresh, { method: "POST", body }),
+  me: () => apiRequest<AuthUser>(AUTH_API_PATHS.me),
+  logout: () => apiRequest<void>(AUTH_API_PATHS.logout, { method: "POST" }),
+};
 
 export const recipesApi = {
   list: (category?: RecipeCategory | null) =>

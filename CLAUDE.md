@@ -40,6 +40,7 @@ Follow existing repository conventions.
 - Mock success, empty, loading, validation, authorization, and server-error scenarios.
 - Enable mocks explicitly in development and tests; never use them in production or silently fall back to them.
 - Account for Next.js server/client boundaries; browser-level mocks do not automatically intercept server-side requests.
+- Auth (AUTH-002): accounts are username + password via `/auth/*` (`lib/api/endpoints.ts` `authApi`). The session lives only in `lib/auth/session.ts` (localStorage); `lib/api/client.ts` adds the Bearer header and refreshes once on expiry/401. Constants: `lib/auth/constants.ts`, copy: `lib/auth/messages.ts`, rules: `services/auth.ts`, UI/hooks: `features/auth/`. Guests may read `/recipes` and `/recipes/[id]`; other screens use `AuthGuard`. The mock backend (`mocks/auth.ts`) has the account `demo_cook` / `password123`.
 - Replace mocks with real API calls without unnecessary UI changes, then verify integration against the actual backend.
 
 ## UI

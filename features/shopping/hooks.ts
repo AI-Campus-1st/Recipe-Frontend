@@ -5,8 +5,8 @@ import { shoppingApi } from "@/lib/api/endpoints";
 import { queryKeys } from "@/lib/api/queryKeys";
 import type { ApplySubstituteRequest, ISODate, ShoppingList } from "@/lib/api/contracts";
 
-export function useShoppingList(weekStart: ISODate) {
-  return useQuery({ queryKey: queryKeys.shopping(weekStart), queryFn: () => shoppingApi.list(weekStart) });
+export function useShoppingList(weekStart: ISODate, { enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({ queryKey: queryKeys.shopping(weekStart), queryFn: () => shoppingApi.list(weekStart), enabled });
 }
 
 export function useSubstituteOptions(weekStart: ISODate, itemId: string | null) {

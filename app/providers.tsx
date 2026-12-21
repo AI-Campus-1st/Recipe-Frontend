@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ToastProvider } from "@/components/Toast";
 import { LoadingState } from "@/components/States";
+import { AuthProvider } from "@/features/auth/AuthProvider";
 import { ApiError } from "@/lib/api/client";
 
 const MOCKING_ENABLED = process.env.NEXT_PUBLIC_API_MOCKING === "enabled";
@@ -54,7 +55,9 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <MockGate>{children}</MockGate>
+        <MockGate>
+          <AuthProvider>{children}</AuthProvider>
+        </MockGate>
       </ToastProvider>
     </QueryClientProvider>
   );

@@ -1,4 +1,6 @@
-import type { ApiErrorBody, ApiErrorCode } from "./contracts";
+import { AUTH_API_PATHS, AUTH_REFRESH_LEEWAY_SECONDS } from "@/lib/auth/constants";
+import { clearAuthSession, getAuthSession, setAuthSession } from "@/lib/auth/session";
+import type { ApiErrorBody, ApiErrorCode, AuthSession } from "./contracts";
 
 export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
@@ -26,9 +28,12 @@ interface RequestOptions {
   signal?: AbortSignal;
 }
 
-/** Hook for attaching auth headers once authentication is defined. */
-function authHeaders(): Record<string, string> {
-  return {};
+/** Auth endpoints that are called without a session: no Bearer header, no refresh-and-retry. */
+const ANONYMOUS_PATHS: readonly string[] = [AUTH_API_PATHS.signup, AUTH_API_PATHS.login, AUTH_API_PATHS.refresh];
+
+function authHeaders(withAuth: boolean): Record<string, string> {
+  const session = withAuth ? getAuthSession() : null;
+  return session ? { Authorization: `Bearer ${session.accessToken}` } : {};
 }
 
 function fallbackCode(status: number): ApiErrorCode {
@@ -39,7 +44,7 @@ function fallbackCode(status: number): ApiErrorCode {
   return "server_error";
 }
 
-export async function apiRequest<T>(path: string, { method = "GET", body, signal }: RequestOptions = {}): Promise<T> {
+async function send<T>(path: string, { method = "GET", body, signal }: RequestOptions, withAuth: boolean): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
@@ -48,7 +53,7 @@ export async function apiRequest<T>(path: string, { method = "GET", body, signal
       headers: {
         Accept: "application/json",
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-        ...authHeaders(),
+        ...authHeaders(withAuth),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
@@ -80,6 +85,52 @@ export async function apiRequest<T>(path: string, { method = "GET", body, signal
   }
 
   return data as T;
+}
+
+let refreshInFlight: Promise<boolean> | null = null;
+
+/** Exchanges the refresh token for a new session. Concurrent callers share one request. */
+export function refreshAuthSession(): Promise<boolean> {
+  refreshInFlight ??= doRefresh().finally(() => {
+    refreshInFlight = null;
+  });
+  return refreshInFlight;
+}
+
+async function doRefresh(): Promise<boolean> {
+  const current = getAuthSession();
+  if (!current) return false;
+  try {
+    const next = await send<AuthSession>(AUTH_API_PATHS.refresh, { method: "POST", body: { refreshToken: current.refreshToken } }, false);
+    setAuthSession(next);
+    return true;
+  } catch (error) {
+    // A rejected refresh token ends the session; a network or server failure keeps it for a later retry.
+    if (error instanceof ApiError && error.status >= 400 && error.status < 500) clearAuthSession();
+    return false;
+  }
+}
+
+function isExpiring(session: AuthSession): boolean {
+  return session.expiresAt - AUTH_REFRESH_LEEWAY_SECONDS <= Date.now() / 1000;
+}
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const withAuth = !ANONYMOUS_PATHS.includes(path);
+  if (!withAuth) return send<T>(path, options, false);
+
+  const before = getAuthSession();
+  if (before && isExpiring(before)) await refreshAuthSession();
+  const tokenUsed = getAuthSession()?.accessToken;
+  try {
+    return await send<T>(path, options, true);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401 || !tokenUsed) throw error;
+    // The token was rejected: reuse a session another request already renewed, otherwise renew it once.
+    const current = getAuthSession();
+    if (!current || (current.accessToken === tokenUsed && !(await refreshAuthSession()))) throw error;
+    return send<T>(path, options, true);
+  }
 }
 
 function defaultMessage(status: number): string {

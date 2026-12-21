@@ -71,7 +71,16 @@ export interface DbSubstitution {
   cookingNote: string | null;
 }
 
+export interface DbAccount {
+  id: string;
+  /** Lowercase, unique. */
+  username: string;
+  /** Plain text: this is a mock backend. */
+  password: string;
+}
+
 export interface DbState {
+  accounts: DbAccount[];
   ingredients: DbIngredient[];
   recipes: DbRecipe[];
   entries: DbEntry[];
@@ -82,6 +91,9 @@ export interface DbState {
   generation: Record<string, { status: "generating" | "partial" | "complete" | "failed"; failedDates: string[] }>;
   seq: number;
 }
+
+/** Account available in every mock database, for `pnpm dev:mock`. */
+export const DEMO_ACCOUNT: DbAccount = { id: "u-demo", username: "demo_cook", password: "password123" };
 
 const STORAGE_KEY = "recipe-app-mock-db-v2";
 
@@ -147,7 +159,7 @@ export interface SeedOptions {
 }
 
 export function createSeed({ now = new Date(), empty = false }: SeedOptions = {}): DbState {
-  const base: DbState = { ingredients: [], recipes: [], entries: [], logs: [], substitutions: [], checked: [], generation: {}, seq: 100 };
+  const base: DbState = { accounts: [DEMO_ACCOUNT], ingredients: [], recipes: [], entries: [], logs: [], substitutions: [], checked: [], generation: {}, seq: 100 };
   if (empty) return base;
 
   const createdAt = new Date(now.getTime() - 7 * 86400000).toISOString();
@@ -263,6 +275,7 @@ export function getDb(): DbState {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         state = JSON.parse(raw) as DbState;
+        state.accounts ??= [DEMO_ACCOUNT]; // databases persisted before AUTH-002
         return state;
       }
     } catch {

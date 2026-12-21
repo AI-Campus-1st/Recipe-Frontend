@@ -14,6 +14,7 @@ import { errorMessage } from "@/lib/api/client";
 import type { MealDetail } from "@/lib/api/contracts";
 import { formatFullDate, formatTime, todayISO } from "@/lib/date";
 import { formatMinutes, formatServings } from "@/lib/format";
+import { AuthStatus } from "@/features/auth/AuthStatus";
 import { IngredientList } from "@/features/recipe-view/IngredientList";
 import { cookHref } from "@/features/meal-plans/DayMealItem";
 import { useTodayMeal } from "@/features/meal-plans/hooks";
@@ -26,7 +27,7 @@ export function HomeScreen() {
 
   return (
     <>
-      <ScreenHeader title={formatFullDate(today.data?.date ?? todayISO())} />
+      <ScreenHeader title={formatFullDate(today.data?.date ?? todayISO())} trailing={<AuthStatus />} />
       <div className="page-x flex flex-col gap-6 pt-4">
         {today.isPending ? (
           <LoadingState label="오늘의 메뉴를 불러오는 중" />
