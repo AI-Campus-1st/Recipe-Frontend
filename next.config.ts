@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // `next dev` would otherwise append upgrade-reminder text to AGENTS.md on every start.
+  experimental: { agentUpgrade: false },
   // The dev indicator overlaps the bottom navigation in the mobile-sized frame.
   devIndicators: false,
   async headers() {
