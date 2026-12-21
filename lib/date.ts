@@ -5,9 +5,7 @@ export const WEEK_START_DAY = 1;
 
 const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"] as const;
 
-/** Default cooking time policy (DEFINITION 원칙 1). */
-export const DEFAULT_WEEKDAY_COOK_MINUTES = 30;
-export const DEFAULT_WEEKEND_COOK_MINUTES = 70;
+/** Default servings for a new meal. */
 export const DEFAULT_SERVINGS = 1;
 
 export function toISODate(date: Date): ISODate {
@@ -41,15 +39,6 @@ export function startOfWeek(value: ISODate): ISODate {
 
 export function weekDates(weekStart: ISODate): ISODate[] {
   return Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-}
-
-export function isWeekend(value: ISODate): boolean {
-  const day = parseISODate(value).getDay();
-  return day === 0 || day === 6;
-}
-
-export function defaultCookMinutes(value: ISODate): number {
-  return isWeekend(value) ? DEFAULT_WEEKEND_COOK_MINUTES : DEFAULT_WEEKDAY_COOK_MINUTES;
 }
 
 export function weekdayLabel(value: ISODate): string {

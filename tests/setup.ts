@@ -1,20 +1,28 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
-import { afterAll, afterEach, beforeAll, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import { resetDb } from "@/mocks/db";
 import { server } from "@/mocks/server";
-import { routerMock } from "./router-mock";
+import { signInAsDemo, signOutForTest } from "./auth-helpers";
+import { locationMock, routerMock } from "./router-mock";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => routerMock,
-  usePathname: () => "/",
-  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => locationMock.pathname,
+  useSearchParams: () => new URLSearchParams(locationMock.search),
 }));
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
+// Screens are tested as a signed-in user unless a test calls `signOutForTest()`.
+beforeEach(() => {
+  signInAsDemo();
+});
 afterEach(() => {
   cleanup();
   server.resetHandlers();
   resetDb();
+  signOutForTest();
+  locationMock.pathname = "/";
+  locationMock.search = "";
 });
 afterAll(() => server.close());

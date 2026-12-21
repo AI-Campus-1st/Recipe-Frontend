@@ -19,6 +19,9 @@ export type ApiErrorCode =
   | "conflict"
   | "no_candidates"
   | "unauthorized"
+  | "forbidden"
+  | "invalid_credentials"
+  | "username_taken"
   | "server_error";
 
 export interface ApiErrorBody {
@@ -28,6 +31,32 @@ export interface ApiErrorBody {
   fieldErrors?: Record<string, string>;
   /** Extra payload, e.g. the existing recipe for `duplicate_recipe`. */
   details?: unknown;
+}
+
+/* ---------- Auth (AUTH-002, API_SPEC.md §11) ---------- */
+
+export interface AuthUser {
+  id: string;
+  /** `null` for an account without a profile (created in the Supabase dashboard). */
+  username: string | null;
+}
+
+export interface AuthSession {
+  accessToken: string;
+  refreshToken: string;
+  /** Access token expiry, Unix seconds. */
+  expiresAt: number;
+  user: AuthUser;
+}
+
+/** Body of `POST /auth/signup` and `POST /auth/login`. */
+export interface AuthCredentials {
+  username: string;
+  password: string;
+}
+
+export interface RefreshRequest {
+  refreshToken: string;
 }
 
 /* ---------- Recipes (F-01, F-11) ---------- */
@@ -54,6 +83,51 @@ export interface CookingLogSummary {
   memo: string | null;
 }
 
+/** `GET /recipes` sort keys (API_SPEC.md §2.1). `grade` is the server default. */
+export const RECIPE_SORT_KEYS = ["grade", "likes", "cooks", "views", "newest"] as const;
+export type RecipeSortKey = (typeof RECIPE_SORT_KEYS)[number];
+
+export const RECIPE_GRADES = ["S", "A", "B", "C", "D"] as const;
+export type RecipeGrade = (typeof RECIPE_GRADES)[number];
+
+/** Per-account counts plus the server-computed grade (API_SPEC.md §12). */
+export interface RecipeStats {
+  viewCount: number;
+  likeCount: number;
+  cookCount: number;
+  /** 0–100, one decimal. */
+  score: number;
+  /** `null` while there is no view and no cook yet ("집계 중"). */
+  grade: RecipeGrade | null;
+}
+
+/** The requester's own state; `Recipe.me` is `null` for guests. */
+export interface RecipeMe {
+  liked: boolean;
+  cooked: boolean;
+}
+
+export interface RecipeLikeResponse {
+  liked: boolean;
+  likeCount: number;
+}
+
+export interface RecipeCookResponse {
+  cooked: boolean;
+  cookCount: number;
+}
+
+/** Query of `GET /recipes` (API_SPEC.md §2.1). `limit` 1–100 (default 50), `offset` ≥ 0. */
+export interface RecipeListParams {
+  q?: string;
+  category?: RecipeCategory | null;
+  /** Own recipes only; needs an account. */
+  mine?: boolean;
+  sort?: RecipeSortKey;
+  limit?: number;
+  offset?: number;
+}
+
 export interface Recipe {
   id: string;
   /** `null` for a manually entered recipe without a reference link (§2.8). */
@@ -70,6 +144,14 @@ export interface Recipe {
   uncertainFields: string[];
   failureReason: string | null;
   cookingLogs: CookingLogSummary[];
+  ownerId: string;
+  /** `null` when the owner has no profile. */
+  ownerUsername: string | null;
+  /** Whether the requester owns it (`false` for guests). Gates edit/delete in the UI; the server enforces it. */
+  isMine: boolean;
+  stats: RecipeStats;
+  /** `null` for guests. */
+  me: RecipeMe | null;
   createdAt: ISODateTime;
 }
 
@@ -114,7 +196,7 @@ export interface SideDishRecommendationResponse {
   candidates: SideDishCandidate[];
 }
 
-/* ---------- Meal plans (F-02, F-03, F-08, F-10) ---------- */
+/* ---------- Meal plans (F-08, F-10) ---------- */
 
 export interface MealPlanEntry {
   id: string;
@@ -122,49 +204,15 @@ export interface MealPlanEntry {
   mainRecipe: RecipeSummary;
   sideRecipes: RecipeSummary[];
   servings: number;
-  cookMinutesLimit: number;
   completedAt: ISODateTime | null;
   /** Current completion log of the main recipe. */
   cookingLogId: string | null;
 }
 
-export type GenerationStatus = "none" | "generating" | "partial" | "complete" | "failed";
-
 export interface WeeklyMealPlan {
   weekStart: ISODate;
   weekEnd: ISODate;
   entries: MealPlanEntry[];
-  generation: {
-    status: GenerationStatus;
-    failedDates: ISODate[];
-  };
-}
-
-export interface GenerateDayRequest {
-  date: ISODate;
-  servings: number;
-  cookMinutes: number;
-}
-
-export interface GenerateMealPlanRequest {
-  days: GenerateDayRequest[];
-  /** Optional user request applied to every generated day (e.g. "국물 요리 위주로"). */
-  comment?: string;
-}
-
-export interface GenerateDayResult {
-  date: ISODate;
-  status: "success" | "failed";
-  reason: string | null;
-}
-
-export interface GenerateMealPlanResponse {
-  results: GenerateDayResult[];
-  plan: WeeklyMealPlan;
-}
-
-export interface RegenerateMealRequest {
-  comment?: string;
 }
 
 /* MEAL-001: manual day meal (`PUT /meal-plans/days/{date}`) */

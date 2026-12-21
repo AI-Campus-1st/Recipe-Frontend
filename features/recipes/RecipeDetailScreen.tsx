@@ -6,16 +6,21 @@ import { RecipeCard } from "@/components/RecipeCard";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { errorMessage } from "@/lib/api/client";
 import { formatMinutes, formatServings, recipeTitle } from "@/lib/format";
+import { useAuth } from "@/features/auth/hooks";
 import { RecipeScreenFallback, RecipeView } from "@/features/recipe-view/RecipeView";
-import { useRecipe, useSideDishes } from "./hooks";
+import { RECIPE_ROUTES } from "./constants";
+import { useRecipe, useRecipeView, useSideDishes } from "./hooks";
 import { CATEGORY_LABELS } from "./labels";
+import { RecipeGradeBadge } from "./RecipeGradeBadge";
+import { RecipeReactionButtons } from "./RecipeReactionButtons";
+import { RecipeStatsRow } from "./RecipeStatsRow";
 import { SideDishModal } from "./SideDishModal";
-
-export const recipeHref = (recipeId: string) => `/recipes/${encodeURIComponent(recipeId)}`;
 
 /** Saved recipe detail opened from the recipe list (no meal context, so no `요리 완료`). */
 export function RecipeDetailScreen({ recipeId }: { recipeId: string }) {
   const recipe = useRecipe(recipeId);
+  const { isAuthenticated } = useAuth();
+  useRecipeView(recipe.data);
 
   if (recipe.isPending) return <RecipeScreenFallback title="레시피 상세" loading />;
   if (recipe.isError) {
@@ -37,8 +42,16 @@ export function RecipeDetailScreen({ recipeId }: { recipeId: string }) {
         recipe={data}
         meta={
           <>
+            <RecipeGradeBadge recipeGrade={data.stats} />
             <span className="text-body-md text-body">기준 {formatServings(data.baseServings)}</span>
             {data.category && <span className="text-caption text-muted">{CATEGORY_LABELS[data.category]}</span>}
+          </>
+        }
+        actions={
+          <>
+            <RecipeStatsRow recipeStats={data.stats} />
+            {data.ownerUsername && <p className="text-caption text-muted">작성자 {data.ownerUsername}</p>}
+            <RecipeReactionButtons recipe={data} />
           </>
         }
         steps={data.steps}
@@ -47,14 +60,14 @@ export function RecipeDetailScreen({ recipeId }: { recipeId: string }) {
         ingredientsCaption={`${formatServings(data.baseServings)} 기준 필요량`}
         ingredients={data.ingredients}
       >
-        <SideDishSection recipeId={data.id} />
+        {isAuthenticated && <SideDishSection recipeId={data.id} editable={data.isMine} />}
       </RecipeView>
     </>
   );
 }
 
 /** User-linked side dishes (F-04): list, open their detail, and edit the links in a modal. */
-function SideDishSection({ recipeId }: { recipeId: string }) {
+function SideDishSection({ recipeId, editable }: { recipeId: string; editable: boolean }) {
   const sides = useSideDishes(recipeId);
   const [editing, setEditing] = useState(false);
 
@@ -64,9 +77,11 @@ function SideDishSection({ recipeId }: { recipeId: string }) {
         <h3 id="sides-title" className="text-heading-sm text-ink">
           곁들임 레시피
         </h3>
-        <Button variant="secondary" size="sm" onClick={() => setEditing(true)} disabled={!sides.isSuccess}>
-          곁들임 레시피 연결
-        </Button>
+        {editable && (
+          <Button variant="secondary" size="sm" onClick={() => setEditing(true)} disabled={!sides.isSuccess}>
+            곁들임 레시피 연결
+          </Button>
+        )}
       </div>
       {sides.isPending ? (
         <p className="text-body-md text-muted">곁들임 레시피를 불러오는 중이에요.</p>
@@ -83,7 +98,7 @@ function SideDishSection({ recipeId }: { recipeId: string }) {
         <ul className="flex flex-col gap-2">
           {sides.data.map((side) => (
             <li key={side.id} className="rounded-md border border-hairline p-3">
-              <RecipeCard recipe={side} href={recipeHref(side.id)} meta={formatMinutes(side.cookMinutes)} />
+              <RecipeCard recipe={side} href={RECIPE_ROUTES.detail(side.id)} meta={formatMinutes(side.cookMinutes)} />
             </li>
           ))}
         </ul>

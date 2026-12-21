@@ -1,8 +1,9 @@
-import type { ISODate, RecipeCategory } from "./contracts";
+import type { ISODate, RecipeListParams } from "./contracts";
 
 export const queryKeys = {
-  recipes: (category?: RecipeCategory | null) => ["recipes", category ?? "all"] as const,
+  recipes: (params: Omit<RecipeListParams, "offset">) => ["recipes", "list", params] as const,
   recipesAll: ["recipes"] as const,
+  recipeLists: ["recipes", "list"] as const,
   recipe: (id: string) => ["recipes", "detail", id] as const,
   sideDishes: (recipeId: string) => ["recipes", "sideDishes", recipeId] as const,
   week: (weekStart: ISODate) => ["mealPlans", "week", weekStart] as const,

@@ -1,16 +1,19 @@
 import { delay, http, HttpResponse, type HttpResponseResolver } from "msw";
 import type {
   ApplySubstituteRequest,
+  AuthCredentials,
   CookingReviewRequest,
-  GenerateMealPlanRequest,
   ImportRecipeRequest,
+  RecipeCategory,
   RecipeCreateRequest,
-  RegenerateMealRequest,
+  RecipeSortKey,
+  RefreshRequest,
   RevisionRequest,
   SetDayMealRequest,
   SideDishRecommendationRequest,
 } from "@/lib/api/contracts";
 import { API_BASE_URL } from "@/lib/api/client";
+import * as auth from "./auth";
 import { currentScenario } from "./db";
 import * as api from "./service";
 
@@ -29,6 +32,10 @@ function route(resolver: HttpResponseResolver): HttpResponseResolver {
       return HttpResponse.json({ code: "unauthorized", message: "로그인이 필요합니다." }, { status: 401 });
     }
     try {
+      const { method } = info.request;
+      const { pathname } = new URL(info.request.url);
+      const path = pathname.slice(new URL(API_BASE_URL).pathname.replace(/\/$/, "").length);
+      if (!auth.isPublicRoute(method, path)) auth.requireViewer(info.request.headers.get("authorization"));
       return await resolver(info);
     } catch (error) {
       if (error instanceof api.MockHttpError) return HttpResponse.json(error.body, { status: error.status });
@@ -36,6 +43,10 @@ function route(resolver: HttpResponseResolver): HttpResponseResolver {
     }
   };
 }
+
+/** The signed-in account's id, `null` for guests. Routes that need an account already got a 401 from `route`. */
+const viewerIdOf = (request: Request): string | null => auth.viewerOf(request.headers.get("authorization"))?.id ?? null;
+const requireViewerId = (request: Request): string => auth.requireViewer(request.headers.get("authorization")).id;
 
 async function body<T>(request: Request): Promise<T> {
   try {
@@ -46,38 +57,92 @@ async function body<T>(request: Request): Promise<T> {
 }
 
 export const handlers = [
+  /* Auth (AUTH-002) */
+  http.post(url("/auth/signup"), route(async ({ request }) => HttpResponse.json(auth.signup(await body<AuthCredentials>(request)), { status: 201 }))),
+  http.post(url("/auth/login"), route(async ({ request }) => HttpResponse.json(auth.login(await body<AuthCredentials>(request))))),
+  http.post(url("/auth/refresh"), route(async ({ request }) => HttpResponse.json(auth.refresh((await body<RefreshRequest>(request)).refreshToken)))),
+  http.get(url("/auth/me"), route(({ request }) => HttpResponse.json(auth.me(request.headers.get("authorization"))))),
+  http.post(url("/auth/logout"), route(() => new HttpResponse(null, { status: 204 }))),
+
   /* Recipes */
   http.get(
     url("/recipes"),
-    route(({ request }) => HttpResponse.json(api.listRecipes(new URL(request.url).searchParams.get("category")))),
+    route(({ request }) => {
+      const query = new URL(request.url).searchParams;
+      const number = (name: string) => (query.has(name) ? Number(query.get(name)) : undefined);
+      return HttpResponse.json(
+        api.listRecipes(viewerIdOf(request), {
+          q: query.get("q") ?? undefined,
+          category: query.get("category") as RecipeCategory | null,
+          mine: query.get("mine") === "true",
+          sort: (query.get("sort") ?? undefined) as RecipeSortKey | undefined,
+          limit: number("limit"),
+          offset: number("offset"),
+        }),
+      );
+    }),
   ),
   /* RECIPE-001: manual input */
   http.post(
     url("/recipes"),
-    route(async ({ request }) => HttpResponse.json(api.createRecipe(await body<RecipeCreateRequest>(request)), { status: 201 })),
+    route(async ({ request }) =>
+      HttpResponse.json(api.createRecipe(await body<RecipeCreateRequest>(request), requireViewerId(request)), { status: 201 }),
+    ),
   ),
   http.post(
     url("/recipes/import"),
     route(async ({ request }) => {
-      const { recipe, restored } = api.importRecipe(await body<ImportRecipeRequest>(request));
+      const { recipe, restored } = api.importRecipe(await body<ImportRecipeRequest>(request), requireViewerId(request));
       return HttpResponse.json(recipe, { status: restored ? 200 : 202 });
     }),
   ),
-  http.get(url("/recipes/:id"), route(({ params }) => HttpResponse.json(api.getRecipe(String(params.id))))),
-  http.post(url("/recipes/:id/retry"), route(({ params }) => HttpResponse.json(api.retryRecipe(String(params.id)), { status: 202 }))),
+  http.get(url("/recipes/:id"), route(({ params, request }) => HttpResponse.json(api.getRecipe(String(params.id), viewerIdOf(request))))),
+  http.post(
+    url("/recipes/:id/retry"),
+    route(({ params, request }) => HttpResponse.json(api.retryRecipe(String(params.id), requireViewerId(request)), { status: 202 })),
+  ),
   http.post(
     url("/recipes/:id/revision-requests"),
     route(async ({ params, request }) =>
-      HttpResponse.json(api.requestRevision(String(params.id), (await body<RevisionRequest>(request)).comment), { status: 202 }),
+      HttpResponse.json(api.requestRevision(String(params.id), (await body<RevisionRequest>(request)).comment, requireViewerId(request)), {
+        status: 202,
+      }),
     ),
   ),
-  http.post(url("/recipes/:id/confirm"), route(({ params }) => HttpResponse.json(api.confirmRecipe(String(params.id))))),
+  http.post(
+    url("/recipes/:id/confirm"),
+    route(({ params, request }) => HttpResponse.json(api.confirmRecipe(String(params.id), requireViewerId(request)))),
+  ),
   http.delete(
     url("/recipes/:id"),
-    route(({ params }) => {
-      api.deleteRecipe(String(params.id));
+    route(({ params, request }) => {
+      api.deleteRecipe(String(params.id), requireViewerId(request));
       return new HttpResponse(null, { status: 204 });
     }),
+  ),
+  /* RECIPE-005: view, like and cook counts */
+  http.post(
+    url("/recipes/:id/views"),
+    route(({ params, request }) => {
+      api.recordRecipeView(String(params.id), requireViewerId(request));
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+  http.put(
+    url("/recipes/:id/like"),
+    route(({ params, request }) => HttpResponse.json(api.setRecipeLike(String(params.id), requireViewerId(request), true))),
+  ),
+  http.delete(
+    url("/recipes/:id/like"),
+    route(({ params, request }) => HttpResponse.json(api.setRecipeLike(String(params.id), requireViewerId(request), false))),
+  ),
+  http.put(
+    url("/recipes/:id/cook"),
+    route(({ params, request }) => HttpResponse.json(api.setRecipeCook(String(params.id), requireViewerId(request), true))),
+  ),
+  http.delete(
+    url("/recipes/:id/cook"),
+    route(({ params, request }) => HttpResponse.json(api.setRecipeCook(String(params.id), requireViewerId(request), false))),
   ),
 
   /* Side dishes */
@@ -103,16 +168,6 @@ export const handlers = [
   /* Meal plans */
   http.get(url("/meal-plans/weeks/:weekStart"), route(({ params }) => HttpResponse.json(api.getWeeklyPlan(String(params.weekStart))))),
   http.get(url("/meal-plans/months/:month"), route(({ params }) => HttpResponse.json(api.getMonthSummary(String(params.month))))),
-  http.post(
-    url("/meal-plans/generate"),
-    route(async ({ request }) => HttpResponse.json(api.generateMealPlan(await body<GenerateMealPlanRequest>(request)))),
-  ),
-  http.post(
-    url("/meal-plans/entries/:id/regenerate"),
-    route(async ({ params, request }) =>
-      HttpResponse.json(api.regenerateMeal(String(params.id), (await body<RegenerateMealRequest>(request)).comment)),
-    ),
-  ),
   http.get(url("/meal-plans/entries/:id"), route(({ params }) => HttpResponse.json(api.getMealDetail(String(params.id))))),
   http.post(
     url("/meal-plans/entries/:id/complete"),

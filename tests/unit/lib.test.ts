@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { filterRecipesByName } from "@/features/recipes/search";
 import type { Recipe } from "@/lib/api/contracts";
 import { buildCoupangSearchUrl } from "@/lib/coupang";
-import { addDays, defaultCookMinutes, startOfWeek, weeksOfMonth } from "@/lib/date";
+import { addDays, startOfWeek, weeksOfMonth } from "@/lib/date";
 import { formatQuantity } from "@/lib/format";
 import { scaleQuantity } from "@/services/scaling";
 import { aggregateShoppingItems, carryOverChecked, mergeAmounts, normalizeIngredientName } from "@/services/shopping";
@@ -20,12 +20,6 @@ describe("buildCoupangSearchUrl (F-07)", () => {
 });
 
 describe("date policy", () => {
-  it("uses 30 minutes on weekdays and 70 on weekends", () => {
-    expect(defaultCookMinutes("2026-10-15")).toBe(30); // Thursday
-    expect(defaultCookMinutes("2026-10-17")).toBe(70); // Saturday
-    expect(defaultCookMinutes("2026-10-18")).toBe(70); // Sunday
-  });
-
   it("starts weeks on Monday", () => {
     expect(startOfWeek("2026-10-15")).toBe("2026-10-12");
     expect(startOfWeek("2026-10-18")).toBe("2026-10-12");

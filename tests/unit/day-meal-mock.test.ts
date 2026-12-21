@@ -28,12 +28,11 @@ const todayEntry = () => {
 };
 
 describe("set day meal (4.8)", () => {
-  it("saves exactly the sent recipes, any category, with a 360-minute limit", () => {
+  it("saves exactly the sent recipes, any category", () => {
     const entry = api.setDayMeal(nextWeek, { mainRecipeId: "r-spinach", sideRecipeIds: ["r-cucumber", "r-cucumber"], servings: 3 });
     expect(entry.mainRecipe.id).toBe("r-spinach");
     expect(entry.sideRecipes.map((s) => s.id)).toEqual(["r-cucumber"]);
     expect(entry.servings).toBe(3);
-    expect(entry.cookMinutesLimit).toBe(api.MANUAL_COOK_MINUTES_LIMIT);
     expect(api.getShoppingList(nextWeek).items.length).toBeGreaterThan(0);
   });
 

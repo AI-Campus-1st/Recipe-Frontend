@@ -11,7 +11,7 @@ import { useToast } from "@/components/Toast";
 import { errorMessage } from "@/lib/api/client";
 import type { RecipeSummary } from "@/lib/api/contracts";
 import { formatMinutes, recipeTitle } from "@/lib/format";
-import { useRecipes, useRecommendSideDishes, useSaveSideDishes } from "./hooks";
+import { useMyRecipes, useRecommendSideDishes, useSaveSideDishes } from "./hooks";
 import { CATEGORY_LABELS } from "./labels";
 import { filterRecipesByName } from "./search";
 
@@ -42,7 +42,7 @@ function SideDishModalBody({
   onExited,
 }: { recipeId: string; linked: RecipeSummary[]; onClose: () => void } & ModalPresenceProps) {
   const toast = useToast();
-  const recipes = useRecipes(null);
+  const recipes = useMyRecipes();
   const save = useSaveSideDishes(recipeId);
   const recommend = useRecommendSideDishes(recipeId);
   const initial = useMemo(() => new Set(linked.map((r) => r.id)), [linked]);

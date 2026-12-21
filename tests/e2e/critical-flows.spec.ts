@@ -1,6 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
+import { startSignedIn } from "./auth-session";
 
 /** Critical flows against the MSW-mocked app (`NEXT_PUBLIC_API_MOCKING=enabled`). */
+
+// These flows belong to a signed-in user; the guest and account flows are in auth.spec.ts.
+test.beforeEach(async ({ page }) => {
+  await startSignedIn(page);
+});
 
 async function freshStart(page: Page, path = "/") {
   // `?scenario=default` reseeds the mock database so every test starts from the same fixtures.
@@ -11,11 +17,12 @@ test("add a recipe, confirm it, and see it saved", async ({ page }) => {
   await freshStart(page, "/recipes");
   await page.getByRole("button", { name: "레시피 추가" }).last().click();
   const dialog = page.getByRole("dialog", { name: "레시피 추가" });
-  await dialog.getByLabel(/레시피 URL/).fill("https://www.10000recipe.com/recipe/e2e-1");
+  await dialog.getByLabel(/레시피 URL/).fill("https://www.10000recipe.com/recipe/7000001");
   await dialog.getByRole("button", { name: "추가" }).click();
   await expect(page.getByText("레시피 수집을 시작했어요.", { exact: false })).toBeVisible();
 
-  // Newest first: the imported recipe is the first list item.
+  // The list is graded by default; sort by newest so the imported recipe is the first list item.
+  await page.getByRole("group", { name: "정렬" }).getByRole("button", { name: "최신순" }).click();
   const item = page.getByRole("list").first().getByRole("listitem").first();
   await expect(item.getByText("수집 중")).toBeVisible();
   // Polling moves it to 확인 필요 once collection finishes. This fixture extracts no ingredients.
@@ -39,26 +46,6 @@ test("add a recipe, confirm it, and see it saved", async ({ page }) => {
   await expect(page).toHaveURL(/\/recipes\/r-jeyuk$/);
   await expect(page.getByRole("heading", { level: 2, name: "제육볶음" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "재료" })).toBeVisible();
-});
-
-test("generate a meal plan for next week", async ({ page }) => {
-  await freshStart(page, "/weekly");
-  // The header has no week navigation; weeks are picked from the month week strip.
-  await page.getByRole("list", { name: /주차$/ }).getByRole("button", { name: /식단 없음$/ }).first().click();
-  await expect(page.getByText("이번 주 식단이 없어요")).toBeVisible();
-  await page.getByRole("button", { name: "주간 식단 생성" }).click();
-
-  const dialog = page.getByRole("dialog", { name: "주간 식단 생성" });
-  const switches = dialog.getByRole("switch");
-  await expect(switches).toHaveCount(7);
-  // Keep only the first two days on.
-  for (let i = 2; i < 7; i += 1) await switches.nth(i).click();
-  await dialog.getByRole("button", { name: "식단 생성" }).click();
-
-  await expect(page.getByText("2일 식단을 생성했어요.")).toBeVisible();
-  await expect(page.getByText("전체 생성 완료")).toBeVisible();
-  const days = page.getByRole("list", { name: "날짜별 식단" }).getByRole("listitem");
-  await expect(days.filter({ hasText: "식단 없음" })).toHaveCount(5);
 });
 
 test("day meal: create with an unchecked linked side, edit, undo completion, delete; past days locked", async ({ page }) => {
@@ -168,4 +155,76 @@ test("start cooking from home, complete, and skip the review", async ({ page }) 
 
   await page.getByRole("link", { name: "홈" }).click();
   await expect(page.getByLabel("요리 완료 상태")).toContainText("요리 완료");
+});
+
+test("like and cook another user's recipe, counts follow and persist", async ({ page }) => {
+  await freshStart(page, "/recipes");
+  await page.getByRole("button", { name: "잡채 상세 보기" }).click();
+  await expect(page).toHaveURL(/\/recipes\/r-c-japchae$/);
+  const stats = page.getByRole("list", { name: "레시피 집계" });
+  await expect(stats.getByLabel("추천 40개")).toBeVisible();
+  await expect(stats.getByLabel("조리 60회")).toBeVisible();
+
+  await page.getByRole("button", { name: "추천하기" }).click();
+  await expect(page.getByRole("button", { name: "추천함" })).toBeVisible();
+  await expect(stats.getByLabel("추천 41개")).toBeVisible();
+  const cooked = page.waitForResponse((r) => r.url().includes("/cook") && r.request().method() === "PUT");
+  await page.getByRole("button", { name: "조리했어요" }).click();
+  await expect(page.getByRole("button", { name: "조리함 ✓" })).toBeVisible();
+  await expect(stats.getByLabel("조리 61회")).toBeVisible();
+  expect((await cooked).ok()).toBe(true);
+
+  // Reload without `?scenario=` (which would reseed): the counts and both toggles persisted.
+  await page.goto("/recipes/r-c-japchae");
+  await expect(stats.getByLabel("추천 41개")).toBeVisible();
+  await expect(stats.getByLabel("조리 61회")).toBeVisible();
+  await page.getByRole("button", { name: "추천함" }).click();
+  await expect(stats.getByLabel("추천 40개")).toBeVisible();
+  await page.getByRole("button", { name: "조리함 ✓" }).click();
+  await expect(stats.getByLabel("조리 60회")).toBeVisible();
+});
+
+test("only the owner sees delete and change buttons", async ({ page }) => {
+  await freshStart(page, "/recipes");
+  const theirs = page.getByRole("listitem", { name: "잡채" });
+  await expect(theirs).toBeVisible();
+  await expect(theirs.getByRole("button", { name: "잡채 삭제" })).toHaveCount(0);
+
+  const mine = page.getByRole("listitem", { name: "감자조림" });
+  await mine.getByRole("button", { name: "감자조림 삭제" }).click();
+  await page.getByRole("dialog", { name: "레시피 삭제" }).getByRole("button", { name: "삭제" }).click();
+  await expect(page.getByText("레시피를 삭제했어요.")).toBeVisible();
+  await expect(mine).toHaveCount(0);
+});
+
+test("a guest sees the counts but is sent to login when pressing like", async ({ page }) => {
+  // The signed-in session from `beforeEach` is dropped before the first load.
+  await page.addInitScript(() => window.localStorage.removeItem("recipe.auth.session"));
+  await page.goto("/recipes/r-c-japchae?scenario=default");
+  await expect(page.getByRole("list", { name: "레시피 집계" }).getByLabel("추천 40개")).toBeVisible();
+  await expect(page.getByRole("button", { name: /삭제$/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "추천하기" }).click();
+  await expect(page).toHaveURL(/\/login\?next=%2Frecipes%2Fr-c-japchae/);
+});
+
+test("recipe list is graded by default, re-sorts, searches on the server and filters my recipes", async ({ page }) => {
+  await freshStart(page, "/recipes");
+  const cards = page.locator("li[id^='recipe-']");
+  await expect(cards.first()).toHaveAttribute("aria-label", "김치볶음밥");
+  await expect(page.getByRole("button", { name: "등급순" })).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "조리순" }).click();
+  await expect(cards.first()).toHaveAttribute("aria-label", "비빔밥");
+
+  await page.getByRole("button", { name: "조회순" }).click();
+  await expect(cards.nth(1)).toHaveAttribute("aria-label", "제육볶음");
+
+  await page.getByRole("searchbox", { name: "레시피 이름 검색" }).fill("김치 볶음밥");
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toHaveAttribute("aria-label", "김치볶음밥");
+  await page.getByRole("button", { name: "검색어 지우기" }).first().click();
+
+  await page.getByRole("button", { name: "내 레시피" }).click();
+  await expect(page.getByRole("listitem", { name: "잡채" })).toHaveCount(0);
+  await expect(page.getByRole("listitem", { name: "제육볶음" })).toBeVisible();
 });

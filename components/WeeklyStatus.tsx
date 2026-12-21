@@ -2,17 +2,12 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
-import { StatusBadge } from "./StatusBadge";
 import { cn } from "@/lib/cn";
 import { addDays, formatMonth, formatWeekRange, parseISODate } from "@/lib/date";
-import type { GenerationStatus, ISODate, MonthWeekSummary } from "@/lib/api/contracts";
+import type { ISODate, MonthWeekSummary } from "@/lib/api/contracts";
 
 interface WeeklyStatusProps {
   weekStart: ISODate;
-  status: GenerationStatus;
-  /** True while a generation request is in flight on this screen. */
-  generating?: boolean;
-  unassignedCount: number;
   month: string;
   monthWeeks: MonthWeekSummary[] | undefined;
   onSelectWeek: (weekStart: ISODate) => void;
@@ -20,30 +15,8 @@ interface WeeklyStatusProps {
   notice?: ReactNode;
 }
 
-function GenerationBadge({ status, unassignedCount }: { status: GenerationStatus; unassignedCount: number }) {
-  switch (status) {
-    case "generating":
-      return <StatusBadge tone="progress">생성 중</StatusBadge>;
-    case "complete":
-      return <StatusBadge tone="success">전체 생성 완료</StatusBadge>;
-    case "partial":
-      return (
-        <StatusBadge tone="warning">
-          일부 생성 완료{unassignedCount > 0 ? ` · 미배정 ${unassignedCount}일` : ""}
-        </StatusBadge>
-      );
-    case "failed":
-      return <StatusBadge tone="error">생성 실패</StatusBadge>;
-    default:
-      return <StatusBadge tone="neutral">생성 전</StatusBadge>;
-  }
-}
-
 export function WeeklyStatus({
   weekStart,
-  status,
-  generating,
-  unassignedCount,
   month,
   monthWeeks,
   onSelectWeek,
@@ -52,10 +25,7 @@ export function WeeklyStatus({
 }: WeeklyStatusProps) {
   return (
     <section aria-label="주간 식단 상태" className="rounded-md border border-hairline bg-canvas p-4">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-body-md font-semibold text-ink">{formatWeekRange(weekStart)}</p>
-        <GenerationBadge status={generating ? "generating" : status} unassignedCount={unassignedCount} />
-      </div>
+      <p className="text-body-md font-semibold text-ink">{formatWeekRange(weekStart)}</p>
 
       <div className="mt-3 flex items-center gap-1">
         <button
