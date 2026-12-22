@@ -149,7 +149,7 @@ test("prepare ingredients and apply a substitute on the shopping list", async ({
 
 test("start cooking from home, complete, and skip the review", async ({ page }) => {
   await freshStart(page, "/");
-  await page.getByRole("link", { name: "조리 시작" }).click();
+  await page.getByRole("link", { name: "요리 시작" }).click();
   await expect(page.getByRole("heading", { name: "조리 순서" })).toBeVisible();
   await page.getByRole("button", { name: "요리 완료" }).click();
   const review = page.getByRole("dialog", { name: "요리 평가" });
@@ -168,7 +168,7 @@ test("like another user's recipe and record cooking without a meal, counts follo
   await expect(page).toHaveURL(/\/recipes\/r-c-japchae$/);
   const stats = page.getByRole("list", { name: "레시피 집계" });
   await expect(stats.getByLabel("추천 40개")).toBeVisible();
-  await expect(stats.getByLabel("조리 60회")).toBeVisible();
+  await expect(stats.getByLabel("요리 60회")).toBeVisible();
 
   await page.getByRole("button", { name: "추천하기" }).click();
   await expect(page.getByRole("button", { name: "추천함" })).toBeVisible();
@@ -184,16 +184,16 @@ test("like another user's recipe and record cooking without a meal, counts follo
   expect((await logged).status()).toBe(201);
   await expect(page.getByText("요리 기록을 남겼어요.")).toBeVisible();
   await expect(page.getByRole("region", { name: "내 요리 기록" }).getByText("당면을 덜 삶기")).toBeVisible();
-  await expect(stats.getByLabel("조리 61회")).toBeVisible();
+  await expect(stats.getByLabel("요리 61회")).toBeVisible();
 
   // Reload without `?scenario=` (which would reseed): the counts, the like and the record persisted.
   await page.goto("/recipes/r-c-japchae");
   await expect(stats.getByLabel("추천 41개")).toBeVisible();
-  await expect(stats.getByLabel("조리 61회")).toBeVisible();
+  await expect(stats.getByLabel("요리 61회")).toBeVisible();
   await page.getByRole("button", { name: "추천함" }).click();
   await expect(stats.getByLabel("추천 40개")).toBeVisible();
   // Cooking is read-only now: withdrawing the like leaves the cook count alone.
-  await expect(stats.getByLabel("조리 61회")).toBeVisible();
+  await expect(stats.getByLabel("요리 61회")).toBeVisible();
   await expect(page.getByText("요리해 봤어요")).toBeVisible();
 });
 

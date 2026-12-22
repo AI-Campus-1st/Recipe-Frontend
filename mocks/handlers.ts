@@ -147,6 +147,18 @@ export const handlers = [
     ),
   ),
 
+  /* MY: own cooking logs and summary (devsosin/Recipe-Backend#26) */
+  http.get(
+    url("/cooking-logs"),
+    route(({ request }) => {
+      const params = new URL(request.url).searchParams;
+      return HttpResponse.json(
+        api.listMyCookingLogs(requireViewerId(request), { limit: Number(params.get("limit") ?? 20), offset: Number(params.get("offset") ?? 0) }),
+      );
+    }),
+  ),
+  http.get(url("/me/summary"), route(({ request }) => HttpResponse.json(api.getMySummary(requireViewerId(request))))),
+
   /* Side dishes */
   http.get(url("/recipes/:id/side-dishes"), route(({ params }) => HttpResponse.json(api.listSideDishes(String(params.id))))),
   http.put(

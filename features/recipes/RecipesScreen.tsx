@@ -16,6 +16,7 @@ import { type Recipe } from "@/lib/api/contracts";
 import { recipeTitle } from "@/lib/format";
 import { AuthStatus } from "@/features/auth/AuthStatus";
 import { useRequireAuth } from "@/features/auth/hooks";
+import { useMySummary } from "@/features/my/hooks";
 import { useDeleteRecipe, useRecipes, useRetryRecipe } from "./hooks";
 import {
   RECIPE_PAGE_SIZE,
@@ -27,6 +28,7 @@ import {
   RECIPE_SORT_OPTION_LABELS,
   RECIPE_STATUS_FILTER_LABELS,
 } from "./constants";
+import { CookingHistoryList } from "./CookingHistoryList";
 import { activeFilterCount } from "./filters";
 import { CATEGORY_LABELS } from "./labels";
 import { RecipeFilterSheet } from "./RecipeFilterSheet";
@@ -45,7 +47,10 @@ export function RecipesScreen({ mine = false }: RecipesScreenProps) {
   const searchParams = useSearchParams();
   const highlightId = searchParams.get("highlight");
   const toast = useToast();
-  const { filters, nameQuery, setNameQuery, update } = useRecipeFilters();
+  const { filters, nameQuery, setNameQuery, update, navigate } = useRecipeFilters();
+  // 내 레시피 has two segments: the recipes and the cooking history (`?view=logs`).
+  const logsView = mine && searchParams.get("view") === "logs";
+  const summary = useMySummary();
   const { q, sort, category } = filters;
   // The status filter has no API: it narrows the loaded 내 레시피 list.
   const status = mine ? filters.status : "all";
@@ -57,7 +62,7 @@ export function RecipesScreen({ mine = false }: RecipesScreenProps) {
   const filterCount = activeFilterCount(filters, { withStatus: mine });
 
   // Search, sort and paging all run on the server (`GET /recipes`); "더 보기" loads the next page.
-  const recipes = useRecipes({ q, category, mine, sort, limit: RECIPE_PAGE_SIZE });
+  const recipes = useRecipes({ q, category, mine, sort, limit: RECIPE_PAGE_SIZE }, { enabled: !logsView });
   const loaded = recipes.data;
   const visible = loaded && status !== "all" ? loaded.filter((recipe) => recipe.status === status) : loaded;
   // 내 레시피 pins what needs attention above the rest: collecting, then review/failed.
@@ -126,7 +131,30 @@ export function RecipesScreen({ mine = false }: RecipesScreenProps) {
       />
 
       <div className="sticky top-[var(--app-header-height)] z-20 bg-canvas">
-        <div className="flex gap-2 px-5 py-1.5">
+        {mine && (
+          <div role="tablist" aria-label="내 레시피 보기" className="mx-5 mt-2 mb-1 flex gap-1 rounded-md bg-surface-soft p-1">
+            {[
+              { key: "recipes", label: "레시피", count: summary.data?.recipeCount, active: !logsView },
+              { key: "logs", label: "요리 기록", count: summary.data?.cookingLogCount, active: logsView },
+            ].map(({ key, label, count, active }) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => !active && navigate(key === "logs" ? "view=logs" : "")}
+                className={cn(
+                  "min-h-11 flex-1 rounded-sm text-label",
+                  active ? "bg-canvas font-semibold text-ink shadow-sm" : "text-muted",
+                )}
+              >
+                {label}
+                {count !== undefined && <span className="ml-1">{count}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+        {!logsView && <div className="flex gap-2 px-5 py-1.5">
           <div role="search" className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
             <input
@@ -182,7 +210,7 @@ export function RecipesScreen({ mine = false }: RecipesScreenProps) {
               </span>
             )}
           </button>
-        </div>
+        </div>}
         {!mine && (
           <div className="flex items-center gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]" role="group" aria-label="빠른 선택">
             {RECIPE_QUICK_SORTS.map((value) => (
@@ -200,8 +228,10 @@ export function RecipesScreen({ mine = false }: RecipesScreenProps) {
         )}
       </div>
 
-      <section className="page-x pt-3 pb-20" aria-label="레시피 목록">
-        {recipes.isPending ? (
+      <section className="page-x pt-3 pb-20" aria-label={logsView ? "요리 기록" : "레시피 목록"}>
+        {logsView ? (
+          <CookingHistoryList />
+        ) : recipes.isPending ? (
           <LoadingState label="레시피를 불러오는 중" />
         ) : recipes.isError ? (
           <ErrorState message={errorMessage(recipes.error)} onRetry={() => recipes.refetch()} retrying={recipes.isFetching} />
@@ -253,7 +283,7 @@ export function RecipesScreen({ mine = false }: RecipesScreenProps) {
             {rest.length > 0 && <ul className="flex flex-col gap-3">{rest.map(renderItem)}</ul>}
           </div>
         )}
-        {recipes.isSuccess && recipes.hasNextPage && (
+        {!logsView && recipes.isSuccess && recipes.hasNextPage && (
           <div className="mt-4 flex">
             <Button variant="secondary" className="flex-1" onClick={() => recipes.fetchNextPage()} loading={recipes.isFetchingNextPage}>
               더 보기

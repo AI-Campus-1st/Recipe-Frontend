@@ -56,7 +56,7 @@ describe("NewRecipeScreen (RECIPE-009)", () => {
     renderWithProviders(<NewRecipeScreen />);
     await user.type(urlInput(), "https://blog.naver.com/a/1");
     await user.click(screen.getByRole("button", { name: "AI로 등록하기" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("레시피를 추가하지 못했어요.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("레시피를 등록하지 못했어요.");
     expect(urlInput()).toHaveValue("https://blog.naver.com/a/1");
   });
 
@@ -311,7 +311,7 @@ describe("RecipeDetailScreen stats and reactions (RECIPE-005)", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "비빔밥" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "등급 A (점수 72.2)" })).toHaveTextContent("등급 A");
     expect(statsOf().getByLabelText("추천 280개")).toBeInTheDocument();
-    expect(statsOf().getByLabelText("조리 300회")).toBeInTheDocument();
+    expect(statsOf().getByLabelText("요리 300회")).toBeInTheDocument();
     expect(screen.getByText("작성자 cook_kim")).toBeInTheDocument();
   });
 
@@ -332,7 +332,7 @@ describe("RecipeDetailScreen stats and reactions (RECIPE-005)", () => {
     await waitFor(() => expect(statsOf().getByLabelText("추천 41개")).toBeInTheDocument());
 
     expect(screen.queryByRole("button", { name: /조리했어요|조리함/ })).not.toBeInTheDocument();
-    expect(statsOf().getByLabelText("조리 60회")).toBeInTheDocument();
+    expect(statsOf().getByLabelText("요리 60회")).toBeInTheDocument();
 
     await queryClient.invalidateQueries();
     await waitFor(() => expect(statsOf().getByLabelText("추천 41개")).toBeInTheDocument());
@@ -537,7 +537,7 @@ describe("RecipesScreen", () => {
     expect(within(mine).getByRole("img", { name: "등급 A (점수 72.2)" })).toBeInTheDocument();
     expect(within(mine).getByLabelText("조회 410회")).toBeInTheDocument();
     expect(within(mine).getByLabelText("추천 220개")).toBeInTheDocument();
-    expect(within(mine).getByLabelText("조리 200회")).toBeInTheDocument();
+    expect(within(mine).getByLabelText("요리 200회")).toBeInTheDocument();
     const theirs = screen.getByRole("listitem", { name: "잡채" });
     expect(within(theirs).getByText("작성자 cook_kim")).toBeInTheDocument();
     expect(within(screen.getByRole("listitem", { name: "참치마요 덮밥" })).getByRole("img", { name: "등급 집계 중" })).toBeInTheDocument();

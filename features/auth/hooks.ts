@@ -33,10 +33,14 @@ export function useLogin() {
 }
 
 /** The session ends on this device even when the server call fails (the token may already be expired). */
-export function useLogout() {
+export function useLogout({ onDone }: { onDone?: () => void } = {}) {
   return useMutation({
     mutationFn: () => authApi.logout(),
-    onSettled: () => clearAuthSession(),
+    // Hook-level, so `onDone` also runs when the screen that asked unmounts as the session clears.
+    onSettled: () => {
+      clearAuthSession();
+      onDone?.();
+    },
   });
 }
 

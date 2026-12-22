@@ -83,6 +83,18 @@ export interface CookingLogSummary {
   memo: string | null;
 }
 
+/** One row of `GET /cooking-logs` (viewer's own logs, meal-plan completions included): the log plus a recipe summary. */
+export interface MyCookingLog extends CookingLogSummary {
+  recipe: { id: string; title: string | null; imageUrl: string | null; cookMinutes: number | null; grade: RecipeGrade | null };
+}
+
+/** `GET /me/summary`. */
+export interface MySummary {
+  recipeCount: number;
+  cookingLogCount: number;
+  receivedLikeCount: number;
+}
+
 /** `GET /recipes` sort keys (API_SPEC.md §2.1). `grade` is the server default. */
 export const RECIPE_SORT_KEYS = ["grade", "likes", "cooks", "views", "newest"] as const;
 export type RecipeSortKey = (typeof RECIPE_SORT_KEYS)[number];

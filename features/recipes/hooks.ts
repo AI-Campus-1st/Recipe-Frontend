@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { recipesApi, sideDishesApi, unitsApi } from "@/lib/api/endpoints";
+import { cookingLogsApi, recipesApi, sideDishesApi, unitsApi } from "@/lib/api/endpoints";
 import { queryKeys } from "@/lib/api/queryKeys";
 import type { CookingLogCreateRequest, ImportRecipeRequest, Recipe, RecipeCreateRequest, RecipeListParams } from "@/lib/api/contracts";
 import { applyRecipeLike } from "@/services/recipeStats";
@@ -15,16 +15,33 @@ const POLL_MS = 1500;
 export type RecipesQuery = Omit<RecipeListParams, "offset">;
 
 /** Paged `GET /recipes`; `data` is every loaded page in order, `fetchNextPage` loads the next one. */
-export function useRecipes(params: RecipesQuery = {}) {
+export function useRecipes(params: RecipesQuery = {}, { enabled = true }: { enabled?: boolean } = {}) {
   const limit = params.limit ?? RECIPE_PAGE_SIZE;
   return useInfiniteQuery({
     queryKey: queryKeys.recipes({ ...params, limit }),
+    enabled,
     initialPageParam: 0,
     queryFn: ({ pageParam }) => recipesApi.list({ ...params, limit, offset: pageParam }),
     getNextPageParam: (lastPage, pages) => (lastPage.length < limit ? undefined : pages.length * limit),
     select: (data) => data.pages.flat(),
     // Keep polling while any recipe is still being collected.
     refetchInterval: (query) => (query.state.data?.pages.some((page) => page.some((r) => r.status === "importing")) ? POLL_MS : false),
+  });
+}
+
+/**
+ * `GET /cooking-logs`, the viewer's own logs newest first. The API has no total: a page shorter than `limit`
+ * (an empty one included) is the end.
+ */
+export function useMyCookingLogs() {
+  const { isAuthenticated } = useAuth();
+  return useInfiniteQuery({
+    queryKey: queryKeys.cookingLogs,
+    enabled: isAuthenticated,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => cookingLogsApi.list({ limit: RECIPE_PAGE_SIZE, offset: pageParam }),
+    getNextPageParam: (lastPage, pages) => (lastPage.length < RECIPE_PAGE_SIZE ? undefined : pages.length * RECIPE_PAGE_SIZE),
+    select: (data) => data.pages.flat(),
   });
 }
 
@@ -75,6 +92,8 @@ function useInvalidateRecipes() {
   return () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.recipesAll });
     void queryClient.invalidateQueries({ queryKey: queryKeys.today });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.mySummary });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.cookingLogs });
   };
 }
 
@@ -201,6 +220,8 @@ export function useCreateCookingLog(recipeId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.recipesAll });
       void queryClient.invalidateQueries({ queryKey: queryKeys.today });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.mySummary });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cookingLogs });
     },
   });
 }

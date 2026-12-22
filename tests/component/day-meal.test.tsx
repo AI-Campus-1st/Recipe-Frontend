@@ -226,6 +226,6 @@ describe("RecipePickerModal (MEAL-001)", () => {
     resetDb(createSeed({ empty: true }));
     const { picker } = await openPicker();
     expect(await within(picker).findByText("저장된 레시피가 없어요")).toBeInTheDocument();
-    expect(within(picker).getByRole("link", { name: "레시피 추가하러 가기" })).toHaveAttribute("href", "/recipes");
+    expect(within(picker).getByRole("link", { name: "레시피 등록하러 가기" })).toHaveAttribute("href", "/recipes");
   });
 });

@@ -21,7 +21,7 @@ export const RECIPE_SORT_OPTION_LABELS: Record<RecipeSortKey, string> = {
   grade: "등급순",
   newest: "최신순",
   likes: "추천순",
-  cooks: "조리순",
+  cooks: "요리순",
   views: "조회순",
 };
 

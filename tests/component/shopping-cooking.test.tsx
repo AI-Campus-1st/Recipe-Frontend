@@ -136,7 +136,7 @@ describe("HomeScreen", () => {
     const { meal } = getTodayMeal();
     renderWithProviders(<HomeScreen />);
     expect(await screen.findByRole("heading", { name: meal!.main.recipe.title! })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "조리 시작" })).toHaveAttribute("href", `/cook/${meal!.entry.id}`);
+    expect(screen.getByRole("link", { name: "요리 시작" })).toHaveAttribute("href", `/cook/${meal!.entry.id}`);
     await user.click(screen.getByRole("button", { name: "재료 정보" }));
     expect(screen.getByText(/계획 인분/)).toBeInTheDocument();
   });

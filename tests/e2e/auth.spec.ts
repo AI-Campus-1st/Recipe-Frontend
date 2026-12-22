@@ -7,6 +7,14 @@ async function freshStart(page: Page, path: string) {
   await page.goto(`${path}${path.includes("?") ? "&" : "?"}scenario=default`);
 }
 
+/** MY tab → 로그아웃 → confirm sheet → confirm: ends on the guest home. */
+async function logoutFromMy(page: Page) {
+  await page.getByRole("navigation", { name: "주요 화면" }).getByRole("link", { name: "MY" }).click();
+  await page.getByRole("button", { name: "로그아웃" }).click();
+  await page.getByRole("dialog", { name: "로그아웃할까요?" }).getByRole("button", { name: "로그아웃" }).click();
+  await expect(page).toHaveURL(/\/$/);
+}
+
 test("guests browse the public list and detail; personal screens show a gate instead of redirecting", async ({ page }) => {
   await freshStart(page, "/explore");
   await expect(page.getByRole("button", { name: "제육볶음 상세 보기" })).toBeVisible();
@@ -34,10 +42,12 @@ test("sign up → log out → log in (with return to the guarded page) → log o
   await page.getByLabel(/^비밀번호 확인/).fill("password123");
   await page.getByRole("button", { name: "가입하기" }).click();
 
-  // Signed in right after sign-up: home is reachable and shows the account.
+  // Signed in right after sign-up: the onboarding card first, then home with the account; logout lives in MY.
+  await expect(page.getByRole("link", { name: "첫 레시피 등록하기" })).toBeVisible();
+  await page.getByRole("button", { name: "나중에 할게요" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText("e2e_cook")).toBeVisible();
-  await page.getByRole("button", { name: "로그아웃" }).click();
+  await expect(page.getByRole("link", { name: "e2e_cook" })).toBeVisible();
+  await logoutFromMy(page);
   await expect(page.getByRole("link", { name: "로그인" })).toBeVisible();
 
   // The guarded route shows the gate, asks for login and returns after it.
@@ -57,8 +67,7 @@ test("sign up → log out → log in (with return to the guarded page) → log o
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "장보기" })).toBeVisible();
 
-  await page.goto("/explore");
-  await page.getByRole("button", { name: "로그아웃" }).click();
+  await logoutFromMy(page);
   await expect(page.getByRole("link", { name: "로그인" })).toBeVisible();
   await page.goto("/weekly");
   await expect(page.getByRole("heading", { level: 2, name: /로그인이 필요해요/ })).toBeVisible();

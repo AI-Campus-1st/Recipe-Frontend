@@ -27,11 +27,11 @@ export function CookScreen({ entryId, recipeId }: CookScreenProps) {
   const complete = useCompleteMeal();
   const [reviewLogId, setReviewLogId] = useState<string | null>(null);
 
-  if (meal.isPending) return <RecipeScreenFallback title="상세 조리" loading />;
+  if (meal.isPending) return <RecipeScreenFallback title="요리하기" loading />;
   if (meal.isError) {
     return (
       <RecipeScreenFallback
-        title="상세 조리"
+        title="요리하기"
         error={errorMessage(meal.error)}
         onRetry={() => meal.refetch()}
         retrying={meal.isFetching}
@@ -42,7 +42,7 @@ export function CookScreen({ entryId, recipeId }: CookScreenProps) {
   const { entry, main, sides } = meal.data;
   const isSide = !!recipeId && recipeId !== main.recipe.id;
   const view = isSide ? sides.find((s) => s.recipe.id === recipeId) : main;
-  if (!view) return <RecipeScreenFallback title="상세 조리" error="이 식단에 연결된 레시피가 아니에요." />;
+  if (!view) return <RecipeScreenFallback title="요리하기" error="이 식단에 연결된 레시피가 아니에요." />;
 
   const title = recipeTitle(view.recipe.title);
   // Completion is per meal (shared by main and sides); each recipe gets its own log to review.

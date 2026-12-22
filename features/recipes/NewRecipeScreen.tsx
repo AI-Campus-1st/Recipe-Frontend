@@ -88,7 +88,7 @@ export function NewRecipeScreen() {
             return;
           }
           // The link stays so the user can retry.
-          toast.show({ type: "error", message: `레시피를 추가하지 못했어요. ${errorMessage(err)}` });
+          toast.show({ type: "error", message: `레시피를 등록하지 못했어요. ${errorMessage(err)}` });
         },
       },
     );
