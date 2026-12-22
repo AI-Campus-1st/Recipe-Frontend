@@ -107,7 +107,7 @@ describe("MealsCalendarScreen (UI-009)", () => {
     expect(within(picker).getByText(/장보기에서 체크한 재료는 그대로/)).toBeInTheDocument();
 
     await user.click(await within(picker).findByRole("button", { name: new RegExp(`^${formatMonthDay(addDays(today, 5))}.*이미 있는 레시피`) }));
-    expect(within(picker).getByRole("alert")).toHaveTextContent("이미 오이무침이(가) 있어요");
+    expect(within(picker).getByRole("alert")).toHaveTextContent("이미 오이무침이 있어요");
     expect(within(picker).getByRole("button", { name: "옮기기" })).toBeDisabled();
 
     const free = addDays(today, 4);

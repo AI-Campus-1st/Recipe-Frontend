@@ -241,9 +241,13 @@ function DayCell({
         <span
           className={cn(
             "flex size-8 items-center justify-center rounded-[10px] text-body-lg",
-            !inMonth ? "text-border-strong" : "text-ink",
-            selected && "bg-primary font-bold text-accent",
-            !selected && date === today && "border-2 border-primary font-bold text-primary",
+            selected
+              ? "bg-primary font-bold text-accent"
+              : !inMonth
+                ? "text-border-strong"
+                : date === today
+                  ? "border-2 border-primary font-bold text-primary"
+                  : "text-ink",
           )}
         >
           {parseISODate(date).getDate()}

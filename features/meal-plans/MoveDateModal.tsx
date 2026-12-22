@@ -10,6 +10,7 @@ import { ApiError, errorMessage } from "@/lib/api/client";
 import type { ISODate, MealEntry } from "@/lib/api/contracts";
 import { formatMonth, formatMonthDay, parseISODate, todayISO } from "@/lib/date";
 import { recipeTitle } from "@/lib/format";
+import { withEulReul, withIGa, withRo } from "@/lib/korean";
 import { mealsByDate, monthGrid, shiftMonth } from "./calendarModel";
 import { useMonthPlan, useUpdateMeal } from "./hooks";
 
@@ -43,7 +44,7 @@ function Body({ entry, onClose, onMoved, open, onExited }: { entry: MealEntry; o
       { entryId: entry.id, date: target },
       {
         onSuccess: () => {
-          toast.show({ type: "success", message: `${title}을(를) ${formatMonthDay(target)}로 옮겼어요. 장보기 체크는 그대로예요.` });
+          toast.show({ type: "success", message: `${withEulReul(title)} ${withRo(formatMonthDay(target))} 옮겼어요. 장보기 체크는 그대로예요.` });
           onMoved(target);
         },
         onError: (err) =>
@@ -66,7 +67,7 @@ function Body({ entry, onClose, onMoved, open, onExited }: { entry: MealEntry; o
             취소
           </Button>
           <Button onClick={move} loading={update.isPending} disabled={!canMove}>
-            {target && canMove ? `${formatMonthDay(target)}로 옮기기` : "옮기기"}
+            {target && canMove ? `${withRo(formatMonthDay(target))} 옮기기` : "옮기기"}
           </Button>
         </>
       }
@@ -109,10 +110,14 @@ function Body({ entry, onClose, onMoved, open, onExited }: { entry: MealEntry; o
                 className={cn(
                   "mx-auto flex size-11 items-center justify-center rounded-[10px] text-body-lg",
                   !inMonth && "invisible",
-                  past ? "text-border-strong" : "text-ink",
-                  current && "border-2 border-primary font-bold text-primary",
+                  target === date
+                    ? "bg-primary font-bold text-accent"
+                    : current
+                      ? "border-2 border-primary font-bold text-primary"
+                      : past
+                        ? "text-border-strong"
+                        : "text-ink",
                   hasRecipe(date) && "underline decoration-dotted",
-                  target === date && "bg-primary font-bold text-accent",
                 )}
               >
                 {parseISODate(date).getDate()}
@@ -122,7 +127,7 @@ function Body({ entry, onClose, onMoved, open, onExited }: { entry: MealEntry; o
       </div>
       <p aria-live="polite" role={duplicate || serverError ? "alert" : undefined} className={cn("mt-3 text-body-md", duplicate || serverError ? "text-error" : "text-muted")}>
         {duplicate
-          ? `${formatMonthDay(target)}에는 이미 ${title}이(가) 있어요. 다른 날짜를 골라 주세요.`
+          ? `${formatMonthDay(target)}에는 이미 ${withIGa(title)} 있어요. 다른 날짜를 골라 주세요.`
           : (serverError ?? "장보기에서 체크한 재료는 그대로 유지돼요. 오늘부터 이후 날짜만 고를 수 있어요.")}
       </p>
     </Modal>

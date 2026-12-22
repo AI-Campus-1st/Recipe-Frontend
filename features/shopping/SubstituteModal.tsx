@@ -12,6 +12,7 @@ import { errorMessage } from "@/lib/api/client";
 import type { ShoppingItem, SubstituteCandidate, SubstituteTarget } from "@/lib/api/contracts";
 import { formatDateWithWeekday, parseISODate } from "@/lib/date";
 import { formatQuantity, recipeTitle } from "@/lib/format";
+import { withEulReul, withRo } from "@/lib/korean";
 import { useApplySubstitute, useSubstituteOptions } from "./hooks";
 import type { ShoppingRangeKey } from "./range";
 
@@ -19,14 +20,6 @@ interface SubstituteModalProps {
   range: ShoppingRangeKey;
   item: ShoppingItem | null;
   onClose: () => void;
-}
-
-/** 로 / 으로 by the final sound: a vowel or ㄹ takes 로. */
-function withRo(word: string): string {
-  const code = word.trim().charCodeAt(word.trim().length - 1) - 0xac00;
-  if (code < 0 || code > 11171) return "(으)로";
-  const final = code % 28;
-  return final === 0 || final === 8 ? "로" : "으로";
 }
 
 /** "크림 파스타 · 12/24 · 150ml" under the title; with several meals the list below picks one. */
@@ -80,7 +73,7 @@ function SubstituteModalBody({
         onSuccess: () => {
           toast.show({
             type: "success",
-            message: `${recipeTitle(target.recipeTitle)}의 ${target.originalName}을(를) ${candidate.name}${withRo(candidate.name)} 바꿨어요. 이 레시피에만 적용돼요.`,
+            message: `${recipeTitle(target.recipeTitle)}의 ${withEulReul(target.originalName)} ${withRo(candidate.name)} 바꿨어요. 이 레시피에만 적용돼요.`,
           });
           onClose();
         },
@@ -101,7 +94,7 @@ function SubstituteModalBody({
       footer={
         <div className="flex flex-col gap-1">
           <Button onClick={submit} loading={apply.isPending} disabled={!candidate || needsConfirm}>
-            {candidate ? `${candidate.name}${withRo(candidate.name)} 바꾸기` : "바꿀 재료를 골라 주세요"}
+            {candidate ? `${withRo(candidate.name)} 바꾸기` : "바꿀 재료를 골라 주세요"}
           </Button>
           <Button variant="ghost" onClick={onClose} disabled={apply.isPending}>
             원래 재료 그대로 사기

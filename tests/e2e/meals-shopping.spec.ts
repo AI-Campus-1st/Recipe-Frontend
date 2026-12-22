@@ -78,7 +78,12 @@ test("calendar: today with three recipes, the edit sheet, a past day, an empty d
   await shot(page, "10-calendar-today");
 
   await panel(page, "12월 22일").getByRole("button", { name: "제육볶음 2인분 수정" }).click();
-  await expect(sheetOpen(page, "제육볶음")).toBeVisible();
+  const edit = sheetOpen(page, "제육볶음");
+  await expect(edit).toBeVisible();
+  // The sheet slides up for 250ms: wait for it to settle, and check that nothing is cut off at 390x844.
+  await expect(edit.getByRole("button", { name: "저장" })).toBeVisible();
+  await expect(edit.getByRole("button", { name: "이 날에서 빼기" })).toBeVisible();
+  await expect.poll(async () => (await edit.boundingBox())!.y + (await edit.boundingBox())!.height).toBe(844);
   await shot(page, "11-row-edit-sheet");
   await page.keyboard.press("Escape");
   await expect(sheetOpen(page, "제육볶음")).toHaveCount(0);
@@ -116,7 +121,7 @@ test("add flow: multi-select with linked sides, servings confirm; then move a re
   await expect(picker.getByRole("button", { name: /12월 21일 지난 날짜/ })).toBeDisabled();
   await shot(page, "16-move-date-picker");
   await picker.getByRole("button", { name: /^12월 25일/ }).click();
-  await expect(picker.getByRole("alert")).toContainText("이미 크림 파스타이(가) 있어요");
+  await expect(picker.getByRole("alert")).toContainText("이미 크림 파스타가 있어요");
   await expect(picker.getByRole("button", { name: "옮기기" })).toBeDisabled();
   await shot(page, "17-move-already-there");
   await picker.getByRole("button", { name: /^12월 26일/ }).click();

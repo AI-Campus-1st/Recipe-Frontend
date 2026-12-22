@@ -10,6 +10,7 @@ import { ApiError, errorMessage } from "@/lib/api/client";
 import { MEAL_SERVINGS_MAX, MEAL_SERVINGS_MIN, type ISODate, type MealEntry } from "@/lib/api/contracts";
 import { formatMonthDay, parseISODate, weekdayLabel } from "@/lib/date";
 import { recipeTitle } from "@/lib/format";
+import { withEulReul } from "@/lib/korean";
 import { CATEGORY_LABELS } from "@/features/recipes/labels";
 import { useRemoveMeal, useUncompleteMeal, useUpdateMeal } from "./hooks";
 import { MoveDateModal } from "./MoveDateModal";
@@ -57,7 +58,7 @@ function Body({ entry, onClose, onMoved, open, onExited }: { entry: MealEntry; o
       { entryId: entry.id, servings },
       {
         onSuccess: () => {
-          toast.show({ type: "success", message: `${title}을(를) ${servings}인분으로 바꿨어요.` });
+          toast.show({ type: "success", message: `${withEulReul(title)} ${servings}인분으로 바꿨어요.` });
           onClose();
         },
         onError: fail("인분을 바꾸지 못했어요."),
@@ -69,7 +70,7 @@ function Body({ entry, onClose, onMoved, open, onExited }: { entry: MealEntry; o
     setError(null);
     remove.mutate(entry.id, {
       onSuccess: () => {
-        toast.show({ type: "success", message: `${formatMonthDay(entry.date)}에서 ${title}을(를) 뺐어요.` });
+        toast.show({ type: "success", message: `${formatMonthDay(entry.date)}에서 ${withEulReul(title)} 뺐어요.` });
         onClose();
       },
       onError: fail("식단에서 빼지 못했어요."),
