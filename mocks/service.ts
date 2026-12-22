@@ -2,6 +2,7 @@ import type {
   ApiErrorBody,
   ApplySubstituteRequest,
   CompleteMealResponse,
+  CookingLogCreateRequest,
   CookingLogSummary,
   CookingRecipeView,
   ImportRecipeRequest,
@@ -9,7 +10,6 @@ import type {
   MealPlanEntry,
   MonthSummary,
   Recipe,
-  RecipeCookResponse,
   RecipeCreateRequest,
   RecipeLikeResponse,
   RecipeListParams,
@@ -30,7 +30,7 @@ import { RATING_MAX, RATING_MIN, RECIPE_CATEGORIES, RECIPE_SORT_KEYS } from "@/l
 import { addDays, monthOf, startOfWeek, todayISO, weeksOfMonth } from "@/lib/date";
 import { scaleQuantity } from "@/services/scaling";
 import { aggregateShoppingItems, carryOverChecked, normalizeIngredientName, type ShoppingSourceInput } from "@/services/shopping";
-import { COMMUNITY_ACCOUNT, ensureIngredient, getDb, linkIngredients, nextId, persist, UNITS, type DbEntry, type DbReaction, type DbRecipe } from "./db";
+import { COMMUNITY_ACCOUNT, DEMO_ACCOUNT, ensureIngredient, getDb, linkIngredients, nextId, persist, UNITS, type DbEntry, type DbReaction, type DbRecipe } from "./db";
 import { computeRecipeStats, gradePriors, type RecipeTally } from "./grade";
 import { EXTRACTION_TEMPLATES, REVISED_INGREDIENTS, SUBSTITUTE_RULES, SUPPORTED_HOSTS } from "./fixtures";
 
@@ -110,14 +110,16 @@ function reactionFor(recipeId: string, userId: string): DbReaction {
   return reaction;
 }
 
-function logsForRecipe(recipeId: string): CookingLogSummary[] {
+/** The viewer's own logs of a recipe; meal logs (no `userId`) belong to the demo account. */
+function logsForRecipe(recipeId: string, viewerId: string | null): CookingLogSummary[] {
+  if (!viewerId) return [];
   return getDb()
-    .logs.filter((log) => log.recipeId === recipeId)
+    .logs.filter((log) => log.recipeId === recipeId && (log.userId ?? DEMO_ACCOUNT.id) === viewerId)
     .sort((a, b) => b.completedAt.localeCompare(a.completedAt))
     .map(({ id, mealDate, completedAt, rating, memo }) => ({ id, mealDate, completedAt, rating, memo }));
 }
 
-/** `viewerId` decides `isMine`, `me` and the owner-only fields (`cookingLogs`, `failureReason`, `uncertainFields`). */
+/** `viewerId` decides `isMine`, `me`, the viewer's own `cookingLogs` (any visible recipe) and the owner-only `failureReason`, `uncertainFields`. */
 function toRecipe(recipe: DbRecipe, viewerId: string | null, priors = currentPriors()): Recipe {
   const isMine = viewerId !== null && recipe.ownerId === viewerId;
   const reaction = viewerId ? getDb().reactions.find((r) => r.recipeId === recipe.id && r.userId === viewerId) : undefined;
@@ -135,7 +137,7 @@ function toRecipe(recipe: DbRecipe, viewerId: string | null, priors = currentPri
     steps: recipe.steps,
     uncertainFields: isMine ? recipe.uncertainFields : [],
     failureReason: isMine ? recipe.failureReason : null,
-    cookingLogs: isMine ? logsForRecipe(recipe.id) : [],
+    cookingLogs: logsForRecipe(recipe.id, viewerId),
     ownerId: recipe.ownerId,
     ownerUsername: owner?.username ?? null,
     isMine,
@@ -489,13 +491,35 @@ export function setRecipeLike(id: string, viewerId: string, liked: boolean): Rec
   return { liked, likeCount: tallyOf(recipe).likes };
 }
 
-/** `PUT|DELETE /recipes/{id}/cook`: idempotent; the owner may cook their own recipe. */
-export function setRecipeCook(id: string, viewerId: string, cooked: boolean): RecipeCookResponse {
-  const recipe = requireVisibleRecipe(id, viewerId);
-  if (!isPublic(recipe)) throw notFound("레시피");
-  reactionFor(id, viewerId).cooked = cooked;
+/**
+ * `POST /recipes/{id}/cooking-logs` → 201: a record without a meal (RECIPE-007). Any recipe the viewer can see, the owner's own
+ * included. Same-day duplicates are allowed; the first record of an account sets the once-per-account cook mark.
+ * 422 `fieldErrors`: `cookedOn` (future or not a date), `rating` (outside 1–5), `memo` (without a rating).
+ */
+export function createCookingLog(id: string, viewerId: string, { cookedOn, rating, memo }: CookingLogCreateRequest = {}): CookingLogSummary {
+  requireVisibleRecipe(id, viewerId);
+  const today = todayISO();
+  const fieldErrors: Record<string, string> = {};
+  if (cookedOn !== undefined && cookedOn !== null) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cookedOn) || Number.isNaN(Date.parse(cookedOn))) fieldErrors.cookedOn = "날짜 형식이 올바르지 않습니다.";
+    else if (cookedOn > today) fieldErrors.cookedOn = "오늘 이후 날짜는 선택할 수 없어요.";
+  }
+  const hasRating = rating !== undefined && rating !== null;
+  if (hasRating && (!Number.isInteger(rating) || rating < RATING_MIN || rating > RATING_MAX)) {
+    fieldErrors.rating = `별점은 ${RATING_MIN}~${RATING_MAX}점 중에서 선택해 주세요.`;
+  }
+  const text = memo?.trim() ?? "";
+  if (text && !hasRating) fieldErrors.memo = "메모는 별점과 함께 남길 수 있어요.";
+  if (Object.keys(fieldErrors).length > 0) {
+    throw new MockHttpError(422, { code: "validation_error", message: "입력값을 확인해 주세요.", fieldErrors });
+  }
+  const mealDate = cookedOn || today;
+  const completedAt = mealDate === today ? new Date().toISOString() : new Date(`${mealDate}T12:00:00`).toISOString();
+  const log = { id: nextId("log"), entryId: null, userId: viewerId, recipeId: id, mealDate, completedAt, rating: hasRating ? rating : null, memo: text || null };
+  getDb().logs.push(log);
+  reactionFor(id, viewerId).cooked = true;
   persist();
-  return { cooked, cookCount: tallyOf(recipe).cooks };
+  return { id: log.id, mealDate, completedAt, rating: log.rating, memo: log.memo };
 }
 
 /* ---------- Side dishes (F-04) ---------- */
@@ -710,7 +734,7 @@ function cookingView(entry: DbEntry, recipeId: string): CookingRecipeView {
     steps: recipe?.steps ?? [],
     ingredients,
     substituteNotes: subs.filter((s) => s.cookingNote).map((s) => `${s.originalName} → ${s.name}: ${s.cookingNote}`),
-    previousLogs: logsForRecipe(recipeId),
+    previousLogs: logsForRecipe(recipeId, DEMO_ACCOUNT.id),
     sourceUrl: recipe?.sourceUrl ?? null,
     cookingLogId: currentLogId(entry, recipeId),
   };

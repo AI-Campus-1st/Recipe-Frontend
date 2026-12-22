@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AddRecipeModal } from "@/features/recipes/AddRecipeModal";
+import { NewRecipeScreen } from "@/features/recipes/NewRecipeScreen";
 import { ManualRecipeModal } from "@/features/recipes/ManualRecipeModal";
 import { API_BASE_URL } from "@/lib/api/client";
 import type { RecipeCreateRequest } from "@/lib/api/contracts";
@@ -24,12 +24,11 @@ afterEach(() => server.events.removeAllListeners("request:start"));
 const dialog = () => screen.getByRole("dialog", { name: "레시피 직접 입력" });
 
 describe("ManualRecipeModal (RECIPE-001)", () => {
-  it("opens from 직접 입력 in the add-recipe modal", async () => {
+  it("opens from 직접 입력하기 on the register screen", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<AddRecipeModal open onClose={() => {}} />);
-    await user.click(screen.getByRole("button", { name: "직접 입력" }));
+    renderWithProviders(<NewRecipeScreen />);
+    await user.click(screen.getByRole("button", { name: "직접 입력하기" }));
     expect(await screen.findByRole("dialog", { name: "레시피 직접 입력" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "레시피 추가" })).not.toBeInTheDocument());
   });
 
   it("does not submit without a title or ingredients and shows the messages under the fields", async () => {

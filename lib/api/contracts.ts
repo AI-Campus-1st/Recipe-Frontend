@@ -101,7 +101,7 @@ export interface RecipeStats {
   grade: RecipeGrade | null;
 }
 
-/** The requester's own state; `Recipe.me` is `null` for guests. */
+/** The requester's own state; `Recipe.me` is `null` for guests. `cooked` is read-only: it follows the viewer's cooking logs. */
 export interface RecipeMe {
   liked: boolean;
   cooked: boolean;
@@ -112,9 +112,16 @@ export interface RecipeLikeResponse {
   likeCount: number;
 }
 
-export interface RecipeCookResponse {
-  cooked: boolean;
-  cookCount: number;
+/**
+ * `POST /recipes/{id}/cooking-logs` (no meal needed). Every field is optional: no rating and memo = "요리 완료" only.
+ * 422 `fieldErrors`: `cookedOn` in the future, `rating` outside 1–5, `memo` without a `rating`.
+ * The first log of an account also sets `me.cooked` and counts once in `stats.cookCount` (both read-only).
+ */
+export interface CookingLogCreateRequest {
+  /** Day cooked, `YYYY-MM-DD`, not in the future; the server uses today when omitted. */
+  cookedOn?: ISODate;
+  rating?: number | null;
+  memo?: string | null;
 }
 
 /** Query of `GET /recipes` (API_SPEC.md §2.1). `limit` 1–100 (default 50), `offset` ≥ 0. */
@@ -143,6 +150,7 @@ export interface Recipe {
   /** Fields the extractor could not confirm. */
   uncertainFields: string[];
   failureReason: string | null;
+  /** The viewer's own cooking logs of this recipe (any visible recipe); `[]` for guests. */
   cookingLogs: CookingLogSummary[];
   ownerId: string;
   /** `null` when the owner has no profile. */

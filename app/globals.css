@@ -1,14 +1,23 @@
 @import "tailwindcss";
 
-/* Design tokens — docs/design/BASE.md §5. Do not redefine these values in components. */
+/*
+ * Design tokens. Do not redefine these values in components.
+ * Button colours (#19, owner option A, 2026-12-22): deep green fills with white text for CTAs, the centre ＋ tab and
+ * checked controls. Lime is only the small accent (`accent`: ＋ glyph, active tab bar, grade-A chip with dark text).
+ * Contrast: white on primary 6.45:1, on hover 8.04:1, on active 10.07:1 (text >= 4.5:1); primary on white 6.45:1
+ * (UI edges >= 3:1); lime ＋ on primary 4.60:1; dark text on lime 11.83:1. Lime on white is 1.40:1, so it never
+ * carries meaning alone (the ＋ glyph and active bar sit beside labels).
+ */
 @theme {
   --color-*: initial;
-  --color-primary: #7ff518;
-  --color-primary-hover: #6be600;
-  --color-primary-active: #59c900;
+  --color-primary: #2f6b2a;
+  --color-primary-hover: #285b24;
+  --color-primary-active: #204b1d;
   --color-primary-soft: #f0fce7;
-  --color-primary-disabled: #ddf6c7;
-  --color-on-primary: #19210f;
+  --color-primary-disabled: #c9d6c6;
+  --color-on-primary: #ffffff;
+  --color-accent: #7ff518;
+  --color-on-accent: #19210f;
   --color-secondary: #385634;
   --color-canvas: #ffffff;
   --color-surface: #ffffff;

@@ -26,7 +26,7 @@ test("five tabs with ＋ in the middle; weekly, shopping and cooking stay reacha
 
   await nav.getByRole("link", { name: "등록" }).click();
   await expect(page).toHaveURL(/\/recipes\/new$/);
-  await expect(page.getByRole("dialog", { name: "레시피 추가" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: /링크만 붙여넣으면/ })).toBeVisible();
   await expect(nav).toHaveCount(0);
 
   for (const [path, heading] of [

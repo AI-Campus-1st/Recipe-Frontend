@@ -4,8 +4,8 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteD
 import { useEffect, useRef, useState } from "react";
 import { recipesApi, sideDishesApi, unitsApi } from "@/lib/api/endpoints";
 import { queryKeys } from "@/lib/api/queryKeys";
-import type { ImportRecipeRequest, Recipe, RecipeCreateRequest, RecipeListParams } from "@/lib/api/contracts";
-import { applyRecipeCook, applyRecipeLike } from "@/services/recipeStats";
+import type { CookingLogCreateRequest, ImportRecipeRequest, Recipe, RecipeCreateRequest, RecipeListParams } from "@/lib/api/contracts";
+import { applyRecipeLike } from "@/services/recipeStats";
 import { useAuth } from "@/features/auth/hooks";
 import { RECIPE_MAX_PAGE_SIZE, RECIPE_PAGE_SIZE } from "./constants";
 
@@ -193,7 +193,14 @@ export function useRecipeLike(recipeId: string) {
   return useRecipeReaction(recipeId, (on) => (on ? recipesApi.like(recipeId) : recipesApi.unlike(recipeId)), applyRecipeLike);
 }
 
-/** `mutate(true)` marks the recipe as cooked, `mutate(false)` clears it. */
-export function useRecipeCook(recipeId: string) {
-  return useRecipeReaction(recipeId, (on) => (on ? recipesApi.cook(recipeId) : recipesApi.uncook(recipeId)), applyRecipeCook);
+/** Saves a cooking record on the recipe (RECIPE-007); refetches the recipe so `me.cooked`, `stats.cookCount` and the logs follow the server. */
+export function useCreateCookingLog(recipeId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CookingLogCreateRequest) => recipesApi.createCookingLog(recipeId, body),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.recipesAll });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.today });
+    },
+  });
 }

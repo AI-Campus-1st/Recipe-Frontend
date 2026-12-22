@@ -51,7 +51,6 @@ export function parseAuthReason(value: string | null | undefined): AuthReason | 
 export const GATE_MESSAGES = {
   recipes: { title: "내 레시피", headline: "로그인하고\n나만의 레시피북을 만드세요", reason: "my-recipes" },
   my: { title: "MY", headline: "로그인하고\n내 활동을 확인하세요", reason: "my" },
-  add: { title: "레시피 등록", headline: "로그인하고\n링크로 레시피를 등록하세요", reason: "add-recipe" },
   default: { title: "로그인 필요", headline: "로그인이 필요해요", reason: "default" },
 } as const satisfies Record<string, { title: string; headline: string; reason: AuthReason }>;
 export type GateKind = keyof typeof GATE_MESSAGES;

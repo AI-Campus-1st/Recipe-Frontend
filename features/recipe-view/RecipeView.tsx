@@ -27,6 +27,12 @@ interface RecipeViewProps {
   substituteNotes?: string[];
   sourceUrl?: string | null;
   logs: CookingLogSummary[];
+  /** Heading of the logs section (default "이전 평가·메모"). */
+  logsTitle?: string;
+  /** List every log, also the ones without rating or memo ("요리 완료"); by default only reviewed logs show. */
+  allLogs?: boolean;
+  /** Small note next to the steps heading, e.g. "(요약·참고용)". */
+  stepsCaption?: string;
   /** Caption above the ingredient list, e.g. "2인분 기준 필요량". */
   ingredientsCaption: string;
   ingredients: Array<Omit<RecipeIngredient, "ingredientId"> & { substitutedFrom?: string | null }>;
@@ -43,13 +49,16 @@ export function RecipeView({
   substituteNotes = [],
   sourceUrl,
   logs,
+  logsTitle = "이전 평가·메모",
+  allLogs = false,
+  stepsCaption,
   ingredientsCaption,
   ingredients,
   actions,
   children,
 }: RecipeViewProps) {
   const title = recipeTitle(recipe.title);
-  const reviewedLogs = logs.filter(hasReview).slice(0, MAX_REVIEWS);
+  const shownLogs = (allLogs ? logs : logs.filter(hasReview)).slice(0, MAX_REVIEWS);
 
   return (
     <article className="page-x flex flex-col gap-6 pt-4">
@@ -66,6 +75,7 @@ export function RecipeView({
       <section aria-labelledby="steps-title">
         <h3 id="steps-title" className="mb-2 text-heading-sm text-ink">
           조리 순서
+          {stepsCaption && <span className="ml-1.5 text-caption font-normal text-muted">{stepsCaption}</span>}
         </h3>
         {steps.length === 0 ? (
           <p className="text-body-md text-muted">등록된 조리 순서가 없어요.</p>
@@ -98,13 +108,13 @@ export function RecipeView({
         )}
       </section>
 
-      {reviewedLogs.length > 0 && (
+      {shownLogs.length > 0 && (
         <section aria-labelledby="logs-title">
           <h3 id="logs-title" className="mb-2 text-heading-sm text-ink">
-            이전 평가·메모
+            {logsTitle}
           </h3>
           <ul className="flex flex-col gap-2">
-            {reviewedLogs.map((log) => (
+            {shownLogs.map((log) => (
               <CookingLogItem key={log.id} log={log} />
             ))}
           </ul>

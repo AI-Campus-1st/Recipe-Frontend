@@ -19,21 +19,18 @@ async function freshStart(page: Page, path = "/") {
   await page.goto(`${path}${path.includes("?") ? "&" : "?"}scenario=default`);
 }
 
-test("add a recipe, confirm it, and see it saved", async ({ page }) => {
-  await freshStart(page, "/recipes");
-  await page.getByRole("button", { name: "레시피 추가" }).last().click();
-  const dialog = page.getByRole("dialog", { name: "레시피 추가" });
-  await dialog.getByLabel(/레시피 URL/).fill("https://www.10000recipe.com/recipe/7000001");
-  await dialog.getByRole("button", { name: "추가" }).click();
-  await expect(page.getByText("레시피 수집을 시작했어요.", { exact: false })).toBeVisible();
-
-  // The list is graded by default; sort by newest so the imported recipe is the first list item.
-  await page.getByRole("group", { name: "정렬" }).getByRole("button", { name: "최신순" }).click();
-  const item = page.getByRole("list").first().getByRole("listitem").first();
-  await expect(item.getByText("수집 중")).toBeVisible();
-  // Polling moves it to 확인 필요 once collection finishes. This fixture extracts no ingredients.
+test("add a recipe by link, watch it collect, review it and see it saved", async ({ page }) => {
+  await freshStart(page, "/recipes/new");
+  await page.getByLabel(/레시피 링크/).fill("https://www.10000recipe.com/recipe/7000001");
+  await page.getByRole("button", { name: "AI로 등록하기" }).click();
+  // Registering moves on to 내 레시피 with the new recipe highlighted and a progress card on top.
+  await expect(page).toHaveURL(/\/recipes\?highlight=r-/);
+  const id = new URL(page.url()).searchParams.get("highlight");
+  const item = page.locator(`#recipe-${id}`);
+  await expect(page.getByRole("list", { name: "분석 중인 레시피" }).getByText(/AI가 분석 중이에요/)).toBeVisible();
+  // Polling moves it to the pinned review section once collection finishes. This fixture extracts no ingredients.
   await expect(item.getByText("확인 필요")).toBeVisible({ timeout: 10_000 });
-  await item.getByRole("button", { name: "정보 확인하기" }).click();
+  await item.getByRole("button", { name: "검토하고 저장하기" }).click();
 
   const review = page.getByRole("dialog", { name: "레시피 확인" });
   await expect(review.getByRole("button", { name: "확인 처리" })).toBeDisabled();
@@ -41,9 +38,9 @@ test("add a recipe, confirm it, and see it saved", async ({ page }) => {
   await review.getByRole("button", { name: "수정사항 반영 요청" }).click();
   await expect(page.getByText("수정 요청을 보냈어요.", { exact: false })).toBeVisible();
 
-  await expect(item.getByText("수집 중")).toBeVisible();
+  await expect(page.getByRole("list", { name: "분석 중인 레시피" })).toBeVisible();
   await expect(item.getByText("확인 필요")).toBeVisible({ timeout: 10_000 });
-  await item.getByRole("button", { name: "정보 확인하기" }).click();
+  await item.getByRole("button", { name: "검토하고 저장하기" }).click();
   await page.getByRole("dialog", { name: "레시피 확인" }).getByRole("button", { name: "확인 처리" }).click();
   await expect(item.getByText("저장 완료")).toBeVisible();
 
@@ -165,8 +162,8 @@ test("start cooking from home, complete, and skip the review", async ({ page }) 
   await expect(page.getByLabel("요리 완료 상태")).toContainText("요리 완료");
 });
 
-test("like and cook another user's recipe, counts follow and persist", async ({ page }) => {
-  await freshStart(page, "/recipes");
+test("like another user's recipe and record cooking without a meal, counts follow and persist", async ({ page }) => {
+  await freshStart(page, "/explore");
   await page.getByRole("button", { name: "잡채 상세 보기" }).click();
   await expect(page).toHaveURL(/\/recipes\/r-c-japchae$/);
   const stats = page.getByRole("list", { name: "레시피 집계" });
@@ -176,24 +173,32 @@ test("like and cook another user's recipe, counts follow and persist", async ({ 
   await page.getByRole("button", { name: "추천하기" }).click();
   await expect(page.getByRole("button", { name: "추천함" })).toBeVisible();
   await expect(stats.getByLabel("추천 41개")).toBeVisible();
-  const cooked = page.waitForResponse((r) => r.url().includes("/cook") && r.request().method() === "PUT");
-  await page.getByRole("button", { name: "조리했어요" }).click();
-  await expect(page.getByRole("button", { name: "조리함 ✓" })).toBeVisible();
+  // The old 조리했어요 toggle is gone: cooking is recorded through the sheet (POST /recipes/{id}/cooking-logs).
+  await expect(page.getByRole("button", { name: "조리했어요" })).toHaveCount(0);
+  const logged = page.waitForResponse((r) => r.url().includes("/cooking-logs") && r.request().method() === "POST");
+  await page.getByRole("button", { name: "요리 완료 · 기록하기" }).click();
+  const sheet = page.getByRole("dialog", { name: "요리 기록 남기기" });
+  await sheet.getByRole("radio", { name: "5점" }).click();
+  await sheet.getByLabel(/메모/).fill("당면을 덜 삶기");
+  await sheet.getByRole("button", { name: "기록 저장" }).click();
+  expect((await logged).status()).toBe(201);
+  await expect(page.getByText("요리 기록을 남겼어요.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "내 요리 기록" }).getByText("당면을 덜 삶기")).toBeVisible();
   await expect(stats.getByLabel("조리 61회")).toBeVisible();
-  expect((await cooked).ok()).toBe(true);
 
-  // Reload without `?scenario=` (which would reseed): the counts and both toggles persisted.
+  // Reload without `?scenario=` (which would reseed): the counts, the like and the record persisted.
   await page.goto("/recipes/r-c-japchae");
   await expect(stats.getByLabel("추천 41개")).toBeVisible();
   await expect(stats.getByLabel("조리 61회")).toBeVisible();
   await page.getByRole("button", { name: "추천함" }).click();
   await expect(stats.getByLabel("추천 40개")).toBeVisible();
-  await page.getByRole("button", { name: "조리함 ✓" }).click();
-  await expect(stats.getByLabel("조리 60회")).toBeVisible();
+  // Cooking is read-only now: withdrawing the like leaves the cook count alone.
+  await expect(stats.getByLabel("조리 61회")).toBeVisible();
+  await expect(page.getByText("요리해 봤어요")).toBeVisible();
 });
 
 test("only the owner sees delete and change buttons", async ({ page }) => {
-  await freshStart(page, "/recipes");
+  await freshStart(page, "/explore");
   const theirs = page.getByRole("listitem", { name: "잡채" });
   await expect(theirs).toBeVisible();
   await expect(theirs.getByRole("button", { name: "잡채 삭제" })).toHaveCount(0);
@@ -216,24 +221,34 @@ test("a guest sees the counts but gets the login sheet when pressing like", asyn
   await expect(sheet.getByRole("link", { name: "로그인" })).toHaveAttribute("href", /\/login\?next=%2Frecipes%2Fr-c-japchae.*&reason=like$/);
 });
 
-test("recipe list is graded by default, re-sorts, searches on the server and filters my recipes", async ({ page }) => {
-  await freshStart(page, "/recipes");
+test("explore is graded by default, re-sorts with chips and the filter sheet, searches on the server; 내 레시피 lists only mine", async ({ page }) => {
+  await freshStart(page, "/explore");
   const cards = page.locator("li[id^='recipe-']");
   await expect(cards.first()).toHaveAttribute("aria-label", "김치볶음밥");
-  await expect(page.getByRole("button", { name: "등급순" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "인기" })).toHaveAttribute("aria-pressed", "true");
 
-  await page.getByRole("button", { name: "조리순" }).click();
+  await page.getByRole("button", { name: "많이 만든" }).click();
+  await expect(page).toHaveURL(/sort=cooks/);
   await expect(cards.first()).toHaveAttribute("aria-label", "비빔밥");
 
-  await page.getByRole("button", { name: "조회순" }).click();
+  await page.getByRole("button", { name: /^필터/ }).click();
+  const sheet = page.getByRole("dialog", { name: "필터" });
+  await sheet.getByRole("button", { name: "조회순" }).click();
+  await sheet.getByRole("button", { name: "레시피 보기" }).click();
+  await expect(page).toHaveURL(/sort=views/);
   await expect(cards.nth(1)).toHaveAttribute("aria-label", "제육볶음");
+  // Back restores the previous choice.
+  await page.goBack();
+  await expect(page).toHaveURL(/sort=cooks/);
+  await expect(page.getByRole("button", { name: "많이 만든" })).toHaveAttribute("aria-pressed", "true");
 
   await page.getByRole("searchbox", { name: "레시피 이름 검색" }).fill("김치 볶음밥");
   await expect(cards).toHaveCount(1);
   await expect(cards.first()).toHaveAttribute("aria-label", "김치볶음밥");
   await page.getByRole("button", { name: "검색어 지우기" }).first().click();
 
-  await page.getByRole("button", { name: "내 레시피" }).click();
-  await expect(page.getByRole("listitem", { name: "잡채" })).toHaveCount(0);
+  await page.getByRole("navigation", { name: "주요 화면" }).getByRole("link", { name: "내 레시피" }).click();
+  await expect(page).toHaveURL(/\/recipes$/);
   await expect(page.getByRole("listitem", { name: "제육볶음" })).toBeVisible();
+  await expect(page.getByRole("listitem", { name: "잡채" })).toHaveCount(0);
 });

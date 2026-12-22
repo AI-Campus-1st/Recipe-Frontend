@@ -1,14 +1,14 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { AuthPrompts } from "@/features/auth/AuthPrompts";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { RecipePickerModal } from "@/features/meal-plans/RecipePickerModal";
-import { AddRecipeModal } from "@/features/recipes/AddRecipeModal";
+import { NewRecipeScreen } from "@/features/recipes/NewRecipeScreen";
 import { RecipeDetailScreen } from "@/features/recipes/RecipeDetailScreen";
 import { RecipesScreen } from "@/features/recipes/RecipesScreen";
-import { routerMock } from "../router-mock";
+import { followNavigation, notifyLocation, routerMock } from "../router-mock";
 import { API_BASE_URL } from "@/lib/api/client";
 import { server } from "@/mocks/server";
 import { DEMO_ACCOUNT } from "@/mocks/db";
@@ -17,56 +17,188 @@ import { ToastProvider } from "@/components/Toast";
 import { createQueryClient } from "@/app/providers";
 import { queryKeys } from "@/lib/api/queryKeys";
 import { renderWithProviders } from "../test-utils";
-import { signOutForTest } from "../auth-helpers";
+import { signInAsDemo, signOutForTest } from "../auth-helpers";
 import { locationMock } from "../router-mock";
 
-describe("AddRecipeModal", () => {
+describe("NewRecipeScreen (RECIPE-009)", () => {
+  const urlInput = () => screen.getByLabelText(/레시피 링크/);
+
   it("validates the URL on submit", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<AddRecipeModal open onClose={() => {}} />);
-    await user.type(screen.getByLabelText(/레시피 URL/), "ftp://example.com");
-    await user.click(screen.getByRole("button", { name: "추가" }));
+    renderWithProviders(<NewRecipeScreen />);
+    await user.type(urlInput(), "ftp://example.com");
+    await user.click(screen.getByRole("button", { name: "AI로 등록하기" }));
     expect(screen.getByText("http 또는 https로 시작하는 URL을 입력해 주세요.")).toBeInTheDocument();
+  });
+
+  it("registers the link and moves on to 내 레시피 with the new recipe highlighted", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<NewRecipeScreen />);
+    await user.type(urlInput(), "https://www.10000recipe.com/recipe/7000001");
+    await user.click(screen.getByRole("button", { name: "AI로 등록하기" }));
+    await waitFor(() => expect(routerMock.push).toHaveBeenCalledWith(expect.stringMatching(/^\/recipes\?highlight=r-\d+$/)));
+    expect(await screen.findByText(/AI가 레시피를 분석하고 있어요/)).toBeInTheDocument();
   });
 
   it("points to the existing recipe for duplicate sources, without saving a copy", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<AddRecipeModal open onClose={() => {}} />);
-    await user.type(screen.getByLabelText(/레시피 URL/), "https://youtu.be/jeyuk001?si=share");
-    await user.click(screen.getByRole("button", { name: "추가" }));
+    renderWithProviders(<NewRecipeScreen />);
+    await user.type(urlInput(), "https://youtu.be/jeyuk001?si=share");
+    await user.click(screen.getByRole("button", { name: "AI로 등록하기" }));
     expect(await screen.findByText(/이미 저장된 레시피예요:/)).toHaveTextContent("제육볶음");
     expect(screen.getByRole("button", { name: "기존 레시피 보기" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "별도로 저장" })).not.toBeInTheDocument();
+    expect(routerMock.push).not.toHaveBeenCalled();
   });
 
   it("keeps the input when the request fails", async () => {
     const user = userEvent.setup();
     server.use(http.post(`${API_BASE_URL}/recipes/import`, () => HttpResponse.json({ code: "server_error", message: "서버 오류" }, { status: 500 })));
-    renderWithProviders(<AddRecipeModal open onClose={() => {}} />);
-    const input = screen.getByLabelText(/레시피 URL/);
-    await user.type(input, "https://blog.naver.com/a/1");
-    await user.click(screen.getByRole("button", { name: "추가" }));
+    renderWithProviders(<NewRecipeScreen />);
+    await user.type(urlInput(), "https://blog.naver.com/a/1");
+    await user.click(screen.getByRole("button", { name: "AI로 등록하기" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("레시피를 추가하지 못했어요.");
-    expect(input).toHaveValue("https://blog.naver.com/a/1");
+    expect(urlInput()).toHaveValue("https://blog.naver.com/a/1");
   });
 
-  it("shows supported sources in a tooltip", async () => {
+  it("names the supported sources and offers manual input as the second path", () => {
+    renderWithProviders(<NewRecipeScreen />);
+    expect(screen.getByText("유튜브 · 만개의 레시피 · 인스타그램 지원")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "직접 입력하기" })).toBeInTheDocument();
+  });
+
+  it("pastes the link from the clipboard when the browser allows reading it", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<AddRecipeModal open onClose={() => {}} />);
-    await user.click(screen.getByRole("button", { name: "수집 가능한 출처" }));
-    expect(screen.getByRole("tooltip")).toHaveTextContent("유튜브 · 만개의 레시피 · 인스타그램");
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { readText: () => Promise.resolve("  https://youtu.be/abc123  ") },
+    });
+    renderWithProviders(<NewRecipeScreen />);
+    await user.click(await screen.findByRole("button", { name: "클립보드에서 붙여넣기" }));
+    expect(urlInput()).toHaveValue("https://youtu.be/abc123");
+  });
+
+  it("lets a guest type the link first, asks for login on submit and still has the link afterwards", async () => {
+    const user = userEvent.setup();
+    signOutForTest();
+    window.history.pushState({}, "", "/recipes/new");
+    locationMock.pathname = "/recipes/new";
+    const first = renderWithProviders(
+      <>
+        <NewRecipeScreen />
+        <AuthPrompts />
+      </>,
+    );
+    await user.type(urlInput(), "https://www.10000recipe.com/recipe/7000002");
+    await user.click(screen.getByRole("button", { name: "AI로 등록하기" }));
+    const sheet = await screen.findByRole("dialog", { name: "로그인이 필요해요" });
+    expect(within(sheet).getByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login?next=%2Frecipes%2Fnew&reason=add-recipe");
+    expect(routerMock.push).not.toHaveBeenCalled();
+
+    first.unmount();
+    signInAsDemo();
+    renderWithProviders(<NewRecipeScreen />);
+    await waitFor(() => expect(urlInput()).toHaveValue("https://www.10000recipe.com/recipe/7000002"));
   });
 });
 
 describe("RecipeDetailScreen", () => {
-  it("shows the saved recipe with base servings and previous reviews, without 요리 완료", async () => {
+  it("shows the saved recipe with base servings and the viewer's own records", async () => {
     renderWithProviders(<RecipeDetailScreen recipeId="r-jeyuk" />);
     expect(await screen.findByRole("heading", { level: 2, name: "제육볶음" })).toBeInTheDocument();
     expect(screen.getByText("기준 2인분")).toBeInTheDocument();
     expect(screen.getByText("돼지고기에 양념을 넣고 10분간 재운다.")).toBeInTheDocument();
     expect(screen.getByText("고추장을 조금 줄이면 더 좋을 듯")).toBeInTheDocument();
     expect(screen.getByText("400g")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "요리 완료" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "내 요리 기록" })).toBeInTheDocument();
+    expect(screen.getByText("(요약·참고용)")).toBeInTheDocument();
+  });
+
+  it("offers 요리 완료 · 기록하기 and the original video in the bottom bar", async () => {
+    renderWithProviders(<RecipeDetailScreen recipeId="r-jeyuk" />);
+    await screen.findByRole("heading", { level: 2, name: "제육볶음" });
+    expect(screen.getByRole("button", { name: "요리 완료 · 기록하기" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /원본 영상 보기/ })).toHaveAttribute("href", "https://www.youtube.com/watch?v=jeyuk001");
+    expect(screen.queryByRole("button", { name: "조리했어요" })).not.toBeInTheDocument();
+  });
+
+  it("labels a recipe page 원본 보기 and hides the button when there is no source URL", async () => {
+    const page = createRecipe({ title: "블로그 레시피", sourceUrl: "https://blog.naver.com/a/1", ingredients: [{ name: "물" }] }, DEMO_ACCOUNT.id);
+    const own = createRecipe({ title: "내 손맛", ingredients: [{ name: "물" }] }, DEMO_ACCOUNT.id);
+    const view = renderWithProviders(<RecipeDetailScreen recipeId={page.id} />);
+    expect(await screen.findByRole("link", { name: /원본 보기/ })).toHaveAttribute("href", "https://blog.naver.com/a/1");
+    view.unmount();
+    renderWithProviders(<RecipeDetailScreen recipeId={own.id} />);
+    await screen.findByRole("heading", { level: 2, name: "내 손맛" });
+    expect(screen.queryByRole("link", { name: /원본/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "요리 완료 · 기록하기" })).toBeInTheDocument();
+  });
+
+  it("saves a cooking record with day, rating and memo and lists it on someone else's recipe", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<RecipeDetailScreen recipeId="r-c-japchae" />);
+    await screen.findByRole("heading", { level: 2, name: "잡채" });
+    expect(screen.queryByRole("heading", { name: "내 요리 기록" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "요리 완료 · 기록하기" }));
+    const sheet = await screen.findByRole("dialog", { name: "요리 기록 남기기" });
+    await user.click(within(sheet).getByRole("radio", { name: "4점" }));
+    await user.type(within(sheet).getByLabelText(/메모/), "당면을 조금 덜 삶기");
+    await user.click(within(sheet).getByRole("button", { name: "기록 저장" }));
+    expect(await screen.findByText("요리 기록을 남겼어요.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    const logs = await screen.findByRole("region", { name: "내 요리 기록" });
+    expect(within(logs).getByText("당면을 조금 덜 삶기")).toBeInTheDocument();
+    expect(screen.getByText("요리해 봤어요")).toBeInTheDocument();
+  });
+
+  it("saves just 요리 완료 without rating or memo, and the same day can be recorded twice", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<RecipeDetailScreen recipeId="r-c-japchae" />);
+    await screen.findByRole("heading", { level: 2, name: "잡채" });
+    for (let i = 0; i < 2; i++) {
+      await user.click(screen.getByRole("button", { name: "요리 완료 · 기록하기" }));
+      const sheet = await screen.findByRole("dialog", { name: "요리 기록 남기기" });
+      await user.click(within(sheet).getByRole("button", { name: "기록 저장" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    }
+    const logs = await screen.findByRole("region", { name: "내 요리 기록" });
+    await waitFor(() => expect(within(logs).getAllByText("요리 완료")).toHaveLength(2));
+  });
+
+  it("shows the server's field errors in the sheet and keeps it open", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<RecipeDetailScreen recipeId="r-c-japchae" />);
+    await screen.findByRole("heading", { level: 2, name: "잡채" });
+    await user.click(screen.getByRole("button", { name: "요리 완료 · 기록하기" }));
+    const sheet = await screen.findByRole("dialog", { name: "요리 기록 남기기" });
+    await user.type(within(sheet).getByLabelText(/메모/), "별점 없이 메모만");
+    await user.click(within(sheet).getByRole("button", { name: "기록 저장" }));
+    expect(await within(sheet).findByText("메모는 별점과 함께 남길 수 있어요.", { selector: "[role=alert]" })).toBeInTheDocument();
+    expect(within(sheet).getByLabelText(/메모/)).toHaveAttribute("aria-invalid", "true");
+
+    // A future day is refused by the server too (the date input's max only guides).
+    const day = within(sheet).getByLabelText(/요리한 날/);
+    fireEvent.change(day, { target: { value: "2999-01-01" } });
+    await user.click(within(sheet).getByRole("radio", { name: "3점" }));
+    await user.click(within(sheet).getByRole("button", { name: "기록 저장" }));
+    expect(await within(sheet).findByText("오늘 이후 날짜는 선택할 수 없어요.")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "요리 기록 남기기" })).toBeInTheDocument();
+  });
+
+  it("sends a guest to the login sheet for 기록하기 but lets them open the original", async () => {
+    const user = userEvent.setup();
+    signOutForTest();
+    locationMock.pathname = "/recipes/r-c-japchae";
+    window.history.pushState({}, "", "/recipes/r-c-japchae");
+    renderWithProviders(
+      <>
+        <RecipeDetailScreen recipeId="r-c-japchae" />
+        <AuthPrompts />
+      </>,
+    );
+    await screen.findByRole("heading", { level: 2, name: "잡채" });
+    expect(screen.getByRole("link", { name: /원본/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "요리 완료 · 기록하기" }));
+    expect(await screen.findByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login?next=%2Frecipes%2Fr-c-japchae&reason=cook");
   });
 
   it("shows an error for an unknown recipe", async () => {
@@ -191,7 +323,7 @@ describe("RecipeDetailScreen stats and reactions (RECIPE-005)", () => {
     expect(screen.getAllByLabelText("조회 410회")).toHaveLength(1);
   });
 
-  it("toggles like and cooked with counts that follow and survive a refetch", async () => {
+  it("toggles like with counts that follow and survive a refetch; cooked is read-only", async () => {
     const user = userEvent.setup();
     const { queryClient } = renderWithProviders(<RecipeDetailScreen recipeId="r-c-japchae" />);
     await screen.findByRole("heading", { level: 2, name: "잡채" });
@@ -199,9 +331,8 @@ describe("RecipeDetailScreen stats and reactions (RECIPE-005)", () => {
     expect(await screen.findByRole("button", { name: "추천함" })).toHaveAttribute("aria-pressed", "true");
     await waitFor(() => expect(statsOf().getByLabelText("추천 41개")).toBeInTheDocument());
 
-    await user.click(screen.getByRole("button", { name: "조리했어요" }));
-    expect(await screen.findByRole("button", { name: "조리함 ✓" })).toBeInTheDocument();
-    await waitFor(() => expect(statsOf().getByLabelText("조리 61회")).toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: /조리했어요|조리함/ })).not.toBeInTheDocument();
+    expect(statsOf().getByLabelText("조리 60회")).toBeInTheDocument();
 
     await queryClient.invalidateQueries();
     await waitFor(() => expect(statsOf().getByLabelText("추천 41개")).toBeInTheDocument());
@@ -221,17 +352,14 @@ describe("RecipeDetailScreen stats and reactions (RECIPE-005)", () => {
     expect(statsOf().getByLabelText("추천 40개")).toBeInTheDocument();
   });
 
-  it("disables recommending the owner's own recipe but still lets them mark it cooked", async () => {
-    const user = userEvent.setup();
+  it("disables recommending the owner's own recipe", async () => {
     renderWithProviders(<RecipeDetailScreen recipeId="r-jeyuk" />);
     await screen.findByRole("heading", { level: 2, name: "제육볶음" });
     expect(screen.getByRole("button", { name: "추천하기" })).toBeDisabled();
     expect(screen.getByText("내가 올린 레시피는 추천할 수 없어요.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "조리했어요" }));
-    await waitFor(() => expect(statsOf().getByLabelText("조리 201회")).toBeInTheDocument());
   });
 
-  it("sends a guest to the login screen with next when they press like or cooked", async () => {
+  it("sends a guest to the login sheet with next when they press like", async () => {
     const user = userEvent.setup();
     signOutForTest();
     locationMock.pathname = "/recipes/r-c-japchae";
@@ -246,10 +374,6 @@ describe("RecipeDetailScreen stats and reactions (RECIPE-005)", () => {
     expect(statsOf().getByLabelText("추천 40개")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "추천하기" }));
     expect(await screen.findByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login?next=%2Frecipes%2Fr-c-japchae&reason=like");
-    await user.click(screen.getByRole("button", { name: "닫기" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "조리했어요" }));
-    expect(await screen.findByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login?next=%2Frecipes%2Fr-c-japchae&reason=cook");
     expect(routerMock.push).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "곁들임 레시피 연결" })).not.toBeInTheDocument();
   });
@@ -270,26 +394,63 @@ describe("meal recipe picker (RECIPE-006)", () => {
   });
 });
 
-describe("RecipesScreen grade order, search and paging (RECIPE-006)", () => {
+describe("RecipesScreen grade order, search and paging (RECIPE-006, RECIPE-008)", () => {
+  // The filters live in the URL, so push and replace have to move the mocked location.
+  beforeEach(followNavigation);
   // Recipe cards only: the count rows inside them are list items too.
   const cards = () => screen.getAllByRole("listitem").filter((li) => li.id.startsWith("recipe-"));
   const titles = () => cards().map((li) => li.getAttribute("aria-label"));
 
-  it("orders by grade by default and switches with the sort chips", async () => {
+  it("orders by grade by default and switches with the quick chips and the filter sheet", async () => {
     const user = userEvent.setup();
     renderWithProviders(<RecipesScreen />);
     await screen.findByRole("listitem", { name: "김치볶음밥" });
     expect(titles().slice(0, 3)).toEqual(["김치볶음밥", "비빔밥", "제육볶음"]);
-    expect(screen.getByRole("button", { name: "등급순" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "인기" })).toHaveAttribute("aria-pressed", "true");
+    // 탐색 has no sort dropdown and no scope chips: the quick chips sort.
+    expect(screen.queryByRole("combobox", { name: "정렬" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "내 레시피" })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "조리순" }));
+    await user.click(screen.getByRole("button", { name: "많이 만든" }));
+    expect(routerMock.push).toHaveBeenLastCalledWith("/?sort=cooks");
     await waitFor(() => expect(titles().slice(0, 3)).toEqual(["비빔밥", "제육볶음", "김치찌개"]));
-    await user.click(screen.getByRole("button", { name: "조회순" }));
-    await waitFor(() => expect(titles().slice(0, 3)).toEqual(["비빔밥", "제육볶음", "김치찌개"]));
-    expect(screen.getByRole("button", { name: "조회순" })).toHaveAttribute("aria-pressed", "true");
-    await user.click(screen.getByRole("button", { name: "최신순" }));
+    expect(screen.getByRole("button", { name: "많이 만든" })).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(screen.getByRole("button", { name: "필터, 1개 적용" }));
+    const sheet = await screen.findByRole("dialog", { name: "필터" });
+    await user.click(within(sheet).getByRole("button", { name: "조회순" }));
+    await user.click(within(sheet).getByRole("button", { name: "레시피 보기" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "필터, 1개 적용" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "많이 만든" })).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(screen.getByRole("button", { name: "최신" }));
     // The two newest seeded recipes share a timestamp; the server breaks the tie by id.
     await waitFor(() => expect(["어묵볶음", "이름 미확인 레시피"]).toContain(titles()[0]));
+  });
+
+  it("keeps the choices in the URL, follows back and resets from the sheet", async () => {
+    const user = userEvent.setup();
+    locationMock.pathname = "/explore";
+    locationMock.search = "?sort=likes&category=main";
+    renderWithProviders(<RecipesScreen />);
+    await screen.findByRole("listitem", { name: "비빔밥" });
+    expect(screen.getByRole("button", { name: "메인" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "필터, 2개 적용" }));
+    const sheet = await screen.findByRole("dialog", { name: "필터" });
+    expect(within(sheet).getByRole("button", { name: "추천순" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(sheet).getByRole("button", { name: "초기화" }));
+    await user.click(within(sheet).getByRole("button", { name: "레시피 보기" }));
+    expect(routerMock.push).toHaveBeenLastCalledWith("/explore");
+    await waitFor(() => expect(screen.getByRole("button", { name: "필터" })).toBeInTheDocument());
+
+    // The browser's back button changes the URL under the screen: the chips follow.
+    act(() => {
+      locationMock.search = "?category=soup";
+      notifyLocation();
+    });
+    expect(screen.getByRole("button", { name: "국" })).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByRole("listitem", { name: "된장찌개" })).toBeInTheDocument();
   });
 
   it("finds 김치 볶음밥 with 김치볶음밥 on the server and pages with 더 보기", async () => {
@@ -305,29 +466,71 @@ describe("RecipesScreen grade order, search and paging (RECIPE-006)", () => {
 
     await user.type(screen.getByRole("searchbox", { name: "레시피 이름 검색" }), "김치 볶음밥");
     await waitFor(() => expect(titles()).toEqual(["김치볶음밥"]));
+    expect(routerMock.replace).toHaveBeenLastCalledWith(expect.stringContaining("q="));
   });
 
-  it("limits the list to the user's own recipes on the 내 레시피 tab", async () => {
+  it("limits 내 레시피 to the user's own recipes, with a sort dropdown instead of chips", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<RecipesScreen />);
-    await screen.findByRole("listitem", { name: "잡채" });
-    await user.click(screen.getByRole("button", { name: "내 레시피" }));
-    await waitFor(() => expect(screen.queryByRole("listitem", { name: "잡채" })).not.toBeInTheDocument());
-    expect(screen.getByRole("listitem", { name: "제육볶음" })).toBeInTheDocument();
+    renderWithProviders(<RecipesScreen mine />);
+    await screen.findByRole("listitem", { name: "제육볶음" });
+    expect(screen.queryByRole("listitem", { name: "잡채" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "빠른 선택" })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByRole("combobox", { name: "정렬" }), "최신순");
+    expect(routerMock.push).toHaveBeenLastCalledWith("/?sort=newest");
+    await waitFor(() => expect(["어묵볶음", "이름 미확인 레시피"]).toContain(titles()[0]));
   });
 
-  it("hides the 내 레시피 tab from guests, who can still sort", async () => {
+  it("pins what needs review or failed above the saved recipes", async () => {
+    renderWithProviders(<RecipesScreen mine />);
+    const heading = await screen.findByRole("heading", { name: "검토 필요 2건" });
+    const attention = heading.closest("section")!;
+    expect(within(attention).getByRole("listitem", { name: "어묵볶음" })).toBeInTheDocument();
+    expect(within(attention).getByRole("button", { name: "검토하고 저장하기" })).toBeInTheDocument();
+    expect(within(attention).getByRole("listitem", { name: "이름 미확인 레시피" })).toHaveTextContent("수집 실패");
+    // Pinned items come before the saved ones in document order.
+    expect(titles().indexOf("어묵볶음")).toBeLessThan(titles().indexOf("제육볶음"));
+  });
+
+  it("shows a progress card for a recipe the AI is still collecting", async () => {
+    // The mock finishes imports at once in tests, so the collecting state is served directly.
+    const collecting = { ...getRecipe("r-jeyuk", DEMO_ACCOUNT.id), id: "r-new", status: "importing", title: null, sourceUrl: "https://www.youtube.com/watch?v=abc" };
+    server.use(http.get(`${API_BASE_URL}/recipes`, () => HttpResponse.json([collecting])));
+    renderWithProviders(<RecipesScreen mine />);
+    const list = await screen.findByRole("list", { name: "분석 중인 레시피" });
+    expect(within(list).getByText(/AI가 분석 중이에요/)).toBeInTheDocument();
+    expect(within(list).getByRole("progressbar")).toBeInTheDocument();
+  });
+
+  it("narrows 내 레시피 by status from the filter sheet", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<RecipesScreen mine />);
+    await screen.findByRole("listitem", { name: "제육볶음" });
+    await user.click(screen.getByRole("button", { name: "필터" }));
+    const sheet = await screen.findByRole("dialog", { name: "필터" });
+    await user.click(within(sheet).getByRole("button", { name: "수집 실패" }));
+    await user.click(within(sheet).getByRole("button", { name: "레시피 보기" }));
+    await waitFor(() => expect(screen.queryByRole("listitem", { name: "제육볶음" })).not.toBeInTheDocument());
+    expect(screen.getByRole("listitem", { name: "이름 미확인 레시피" })).toBeInTheDocument();
+    expect(screen.queryByRole("listitem", { name: "어묵볶음" })).not.toBeInTheDocument();
+  });
+
+  it("lets guests sort and filter the public list from the sheet", async () => {
     const user = userEvent.setup();
     signOutForTest();
     renderWithProviders(<RecipesScreen />);
     await screen.findByRole("listitem", { name: "김치볶음밥" });
-    expect(screen.queryByRole("button", { name: "내 레시피" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "추천순" }));
+    await user.click(screen.getByRole("button", { name: "필터" }));
+    const sheet = await screen.findByRole("dialog", { name: "필터" });
+    expect(within(sheet).queryByText("상태")).not.toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: "추천순" }));
+    await user.click(within(sheet).getByRole("button", { name: "레시피 보기" }));
     await waitFor(() => expect(titles()[0]).toBe("비빔밥"));
   });
 });
 
 describe("RecipesScreen", () => {
+  beforeEach(followNavigation);
+
   it("shows grade, counts and the owner on each saved recipe", async () => {
     renderWithProviders(<RecipesScreen />);
     const mine = await screen.findByRole("listitem", { name: "제육볶음" });
@@ -345,8 +548,8 @@ describe("RecipesScreen", () => {
     expect(within(await screen.findByRole("listitem", { name: "제육볶음" })).getByRole("button", { name: "제육볶음 삭제" })).toBeInTheDocument();
     const theirs = screen.getByRole("listitem", { name: "잡채" });
     expect(within(theirs).queryByRole("button", { name: "잡채 삭제" })).not.toBeInTheDocument();
-    expect(within(theirs).queryByRole("button", { name: /정보 확인하기|재시도|수정 요청/ })).not.toBeInTheDocument();
-    expect(within(screen.getByRole("listitem", { name: "어묵볶음" })).getByRole("button", { name: "정보 확인하기" })).toBeInTheDocument();
+    expect(within(theirs).queryByRole("button", { name: /검토하고 저장하기|재시도|수정 요청/ })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("listitem", { name: "어묵볶음" })).getByRole("button", { name: "검토하고 저장하기" })).toBeInTheDocument();
   });
 
   it("shows guests the numbers but no change buttons", async () => {
@@ -382,7 +585,11 @@ describe("RecipesScreen", () => {
     expect(await screen.findByRole("listitem", { name: "제육볶음" })).toBeInTheDocument();
     expect(screen.getByRole("listitem", { name: "어묵볶음" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "반찬" }));
+    // 반찬 is not a quick chip: it comes from the filter sheet.
+    await user.click(screen.getByRole("button", { name: /^필터/ }));
+    const sheet = await screen.findByRole("dialog", { name: "필터" });
+    await user.click(within(sheet).getByRole("button", { name: "반찬" }));
+    await user.click(within(sheet).getByRole("button", { name: "레시피 보기" }));
     expect(await screen.findByRole("listitem", { name: "어묵볶음" })).toBeInTheDocument();
     expect(screen.queryByRole("listitem", { name: "제육볶음" })).not.toBeInTheDocument();
     expect(search).toHaveValue("볶음");
@@ -411,7 +618,7 @@ describe("RecipesScreen", () => {
     const user = userEvent.setup();
     renderWithProviders(<RecipesScreen />);
     const review = await screen.findByRole("listitem", { name: "어묵볶음" });
-    await user.click(within(review).getByRole("button", { name: "정보 확인하기" }));
+    await user.click(within(review).getByRole("button", { name: "검토하고 저장하기" }));
     const dialog = screen.getByRole("dialog", { name: "레시피 확인" });
     expect(within(dialog).getByText(/확인 필요/)).toBeInTheDocument(); // cook time is uncertain
     await user.click(within(dialog).getByRole("button", { name: "확인 처리" }));
@@ -423,7 +630,7 @@ describe("RecipesScreen", () => {
     const user = userEvent.setup();
     renderWithProviders(<RecipesScreen />);
     const review = await screen.findByRole("listitem", { name: "어묵볶음" });
-    await user.click(within(review).getByRole("button", { name: "정보 확인하기" }));
+    await user.click(within(review).getByRole("button", { name: "검토하고 저장하기" }));
     const dialog = screen.getByRole("dialog", { name: "레시피 확인" });
     await user.click(within(dialog).getByRole("button", { name: "수정사항 반영 요청" }));
     expect(await within(dialog).findByText("수정할 내용을 입력해 주세요.")).toBeInTheDocument();

@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
-import { AddRecipeModal } from "@/features/recipes/AddRecipeModal";
+import { NewRecipeScreen } from "@/features/recipes/NewRecipeScreen";
 import { AuthPrompts } from "@/features/auth/AuthPrompts";
 import { RecipeDetailScreen } from "@/features/recipes/RecipeDetailScreen";
 import { RecipeReactionButtons } from "@/features/recipes/RecipeReactionButtons";
@@ -145,30 +145,12 @@ describe("AuthStatus", () => {
 });
 
 describe("guests on the recipe list", () => {
-  it("see public recipes; adding opens the login sheet that continues the action after login", async () => {
-    const user = userEvent.setup();
+  it("see public recipes without the old add button; registering is the ＋ tab's job", async () => {
     window.history.pushState({}, "", "/explore");
-    renderWithProviders(
-      <>
-        <RecipesScreen />
-        <AuthPrompts />
-      </>,
-    );
-    expect(await screen.findByText("제육볶음")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "레시피 추가" }));
-    const sheet = await screen.findByRole("dialog", { name: "로그인이 필요해요" });
-    expect(within(sheet).getByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login?next=%2Fexplore&reason=add-recipe");
-    expect(within(sheet).getByRole("link", { name: "회원가입" })).toHaveAttribute("href", "/signup?next=%2Fexplore&reason=add-recipe");
-    expect(routerMock.push).not.toHaveBeenCalled();
-  });
-
-  it("restores the add-recipe form once they are back signed in", async () => {
-    window.history.pushState({}, "", "/explore");
-    savePendingAction({ key: "add-recipe", path: "/explore" });
-    signInAsDemo();
     renderWithProviders(<RecipesScreen />);
-    expect(await screen.findByRole("dialog", { name: "레시피 추가" })).toBeInTheDocument();
-    expect(takePendingAction("add-recipe", "/explore")).toBeNull();
+    expect(await screen.findByText("제육볶음")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "레시피 추가" })).not.toBeInTheDocument();
+    expect(routerMock.push).not.toHaveBeenCalled();
   });
 
   it("closing the login sheet drops the pending action", async () => {
@@ -197,6 +179,8 @@ describe("pending action after login", () => {
     signInAsDemo();
     renderWithProviders(<RecipeDetailScreen recipeId="r-c-japchae" />);
     expect(await screen.findByRole("button", { name: "추천함" })).toHaveAttribute("aria-pressed", "true");
+    // The button flips optimistically; wait for the server to hold it so the request cannot land in the next test's database.
+    await waitFor(async () => expect((await recipesApi.detail("r-c-japchae")).me?.liked).toBe(true));
   });
 
   it("ignores a pending action that belongs to another screen", async () => {
@@ -222,18 +206,14 @@ describe("session expiry", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
-  it("keeps the add-recipe values typed before the session ended", async () => {
+  it("keeps the add-recipe link typed before the session ended", async () => {
     const user = userEvent.setup();
     signInAsDemo();
-    const first = renderWithProviders(<AddRecipeModal open onClose={() => {}} />);
-    await user.type(screen.getByLabelText(/레시피 URL/), "https://www.10000recipe.com/recipe/7000001");
+    const first = renderWithProviders(<NewRecipeScreen />);
+    await user.type(screen.getByLabelText(/레시피 링크/), "https://www.10000recipe.com/recipe/7000001");
     first.unmount();
-    const second = renderWithProviders(<AddRecipeModal open onClose={() => {}} />);
-    expect(screen.getByLabelText(/레시피 URL/)).toHaveValue("https://www.10000recipe.com/recipe/7000001");
-    await user.click(screen.getByRole("button", { name: "취소" }));
-    second.unmount();
-    renderWithProviders(<AddRecipeModal open onClose={() => {}} />);
-    expect(screen.getByLabelText(/레시피 URL/)).toHaveValue("");
+    renderWithProviders(<NewRecipeScreen />);
+    await waitFor(() => expect(screen.getByLabelText(/레시피 링크/)).toHaveValue("https://www.10000recipe.com/recipe/7000001"));
   });
 });
 

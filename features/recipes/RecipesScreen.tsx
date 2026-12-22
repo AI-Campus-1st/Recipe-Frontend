@@ -1,62 +1,72 @@
 "use client";
 
-import { Search, X } from "lucide-react";
+import { Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/Button";
-import { FloatingActionButton } from "@/components/FloatingActionButton";
+import { FilterChip } from "@/components/FilterChip";
+import { InternalLink } from "@/components/Link";
 import { Modal, useModalPresence } from "@/components/Modal";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { cn } from "@/lib/cn";
 import { errorMessage } from "@/lib/api/client";
-import { RECIPE_CATEGORIES, type Recipe, type RecipeCategory, type RecipeSortKey } from "@/lib/api/contracts";
+import { type Recipe } from "@/lib/api/contracts";
 import { recipeTitle } from "@/lib/format";
-import { useAuth } from "@/features/auth/hooks";
 import { AuthStatus } from "@/features/auth/AuthStatus";
-import { usePendingAction, useRequireAuth } from "@/features/auth/hooks";
-import { AddRecipeModal } from "./AddRecipeModal";
-import { useDebouncedValue, useDeleteRecipe, useRecipes, useRetryRecipe } from "./hooks";
+import { useRequireAuth } from "@/features/auth/hooks";
+import { useDeleteRecipe, useRecipes, useRetryRecipe } from "./hooks";
 import {
-  DEFAULT_RECIPE_SORT,
   RECIPE_PAGE_SIZE,
+  RECIPE_QUICK_CATEGORIES,
+  RECIPE_QUICK_SORT_LABELS,
+  RECIPE_QUICK_SORTS,
   RECIPE_ROUTES,
-  RECIPE_SCOPE_LABELS,
-  RECIPE_SCOPES,
-  RECIPE_SEARCH_DEBOUNCE_MS,
   RECIPE_SORT_CHIPS,
   RECIPE_SORT_OPTION_LABELS,
-  type RecipeScope,
+  RECIPE_STATUS_FILTER_LABELS,
 } from "./constants";
+import { activeFilterCount } from "./filters";
 import { CATEGORY_LABELS } from "./labels";
+import { RecipeFilterSheet } from "./RecipeFilterSheet";
 import { RecipeListItem } from "./RecipeListItem";
+import { RecipeProgressCard } from "./RecipeProgressCard";
 import { RecipeRevisionModal } from "./RecipeRevisionModal";
+import { useRecipeFilters } from "./useRecipeFilters";
 
-export function RecipesScreen() {
+interface RecipesScreenProps {
+  /** 내 레시피 (`mine=true`, status filter, pinned review section) instead of the public 탐색 list. */
+  mine?: boolean;
+}
+
+export function RecipesScreen({ mine = false }: RecipesScreenProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const highlightId = searchParams.get("highlight");
   const toast = useToast();
-  const [category, setCategory] = useState<RecipeCategory | null>(null);
-  const [nameQuery, setNameQuery] = useState("");
-  const [sort, setSort] = useState<RecipeSortKey>(DEFAULT_RECIPE_SORT);
-  const [scope, setScope] = useState<RecipeScope>("all");
-  const { isAuthenticated } = useAuth();
-  const mine = isAuthenticated && scope === "mine";
-  const q = useDebouncedValue(nameQuery.trim(), RECIPE_SEARCH_DEBOUNCE_MS);
-  const [addOpen, setAddOpen] = useState(false);
+  const { filters, nameQuery, setNameQuery, update } = useRecipeFilters();
+  const { q, sort, category } = filters;
+  // The status filter has no API: it narrows the loaded 내 레시피 list.
+  const status = mine ? filters.status : "all";
+  const [filterOpen, setFilterOpen] = useState(false);
   const requireAuth = useRequireAuth();
-  const openAdd = () => requireAuth(() => setAddOpen(true), { reason: "add-recipe", pending: { key: "add-recipe" } });
-  usePendingAction("add-recipe", () => setAddOpen(true));
   const [revisionTargetId, setRevisionTargetId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Recipe | null>(null);
   const deletePresence = useModalPresence(deleteTarget);
+  const filterCount = activeFilterCount(filters, { withStatus: mine });
 
   // Search, sort and paging all run on the server (`GET /recipes`); "더 보기" loads the next page.
   const recipes = useRecipes({ q, category, mine, sort, limit: RECIPE_PAGE_SIZE });
+  const loaded = recipes.data;
+  const visible = loaded && status !== "all" ? loaded.filter((recipe) => recipe.status === status) : loaded;
+  // 내 레시피 pins what needs attention above the rest: collecting, then review/failed.
+  const collecting = mine ? (visible?.filter((r) => r.status === "importing") ?? []) : [];
+  const attention = mine ? (visible?.filter((r) => r.status === "needs_review" || r.status === "failed") ?? []) : [];
+  const pinned = new Set([...collecting, ...attention].map((r) => r.id));
+  const rest = visible?.filter((r) => !pinned.has(r.id)) ?? [];
   // Always show the latest data (the list keeps polling while recipes are being collected).
-  const revisionTarget = recipes.data?.find((r) => r.id === revisionTargetId) ?? null;
+  const revisionTarget = loaded?.find((r) => r.id === revisionTargetId) ?? null;
   const retry = useRetryRecipe();
   const remove = useDeleteRecipe();
 
@@ -86,71 +96,43 @@ export function RecipesScreen() {
     });
   };
 
+  const renderItem = (recipe: Recipe) => (
+    <RecipeListItem
+      key={recipe.id}
+      recipe={recipe}
+      highlighted={recipe.id === highlightId}
+      retrying={retry.isPending && retry.variables === recipe.id}
+      onOpen={(r) => router.push(RECIPE_ROUTES.detail(r.id))}
+      onReview={(r) => setRevisionTargetId(r.id)}
+      onRetry={onRetry}
+      onDelete={(target) => requireAuth(() => setDeleteTarget(target), { reason: "delete-recipe" })}
+    />
+  );
+
   return (
     <>
-      <ScreenHeader title="레시피" trailing={<AuthStatus />} />
+      <ScreenHeader
+        title={mine ? "내 레시피" : "탐색"}
+        trailing={
+          mine ? (
+            <InternalLink href="/recipes/new" variant="ghost" size="sm" className="gap-1">
+              <Plus className="size-4" aria-hidden />
+              등록
+            </InternalLink>
+          ) : (
+            <AuthStatus />
+          )
+        }
+      />
 
       <div className="sticky top-[var(--app-header-height)] z-20 bg-canvas">
-        {isAuthenticated && (
-          <div role="group" aria-label="범위" className="flex gap-2 px-5 pt-3">
-            {RECIPE_SCOPES.map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={scope === value}
-                onClick={() => setScope(value)}
-                className={cn(
-                  "min-h-11 rounded-full border px-4 text-label",
-                  scope === value ? "border-secondary bg-primary-soft text-ink" : "border-hairline bg-canvas text-body",
-                )}
-              >
-                {RECIPE_SCOPE_LABELS[value]}
-              </button>
-            ))}
-          </div>
-        )}
-        <div role="group" aria-label="카테고리" className="flex gap-2 overflow-x-auto px-5 pt-3 pb-2 [scrollbar-width:none]">
-          {[null, ...RECIPE_CATEGORIES].map((value) => {
-            const selected = category === value;
-            return (
-              <button
-                key={value ?? "all"}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => setCategory(value)}
-                className={cn(
-                  "min-h-11 shrink-0 rounded-full border px-4 text-label",
-                  selected ? "border-secondary bg-primary-soft text-ink" : "border-hairline bg-canvas text-body",
-                )}
-              >
-                {value ? CATEGORY_LABELS[value] : "전체"}
-              </button>
-            );
-          })}
-        </div>
-        <div role="group" aria-label="정렬" className="flex gap-2 overflow-x-auto px-5 pb-2 [scrollbar-width:none]">
-          {RECIPE_SORT_CHIPS.map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={sort === value}
-              onClick={() => setSort(value)}
-              className={cn(
-                "min-h-9 shrink-0 rounded-sm border px-3 text-caption",
-                sort === value ? "border-secondary bg-primary-soft text-ink" : "border-hairline bg-canvas text-body",
-              )}
-            >
-              {RECIPE_SORT_OPTION_LABELS[value]}
-            </button>
-          ))}
-        </div>
-        <div role="search" className="px-5 pb-3">
-          <div className="relative">
+        <div className="flex gap-2 px-5 py-1.5">
+          <div role="search" className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
             <input
               type="search"
               aria-label="레시피 이름 검색"
-              placeholder="레시피 이름으로 찾기"
+              placeholder={mine ? "내 레시피 검색" : "레시피 이름으로 찾기"}
               value={nameQuery}
               onChange={(event) => setNameQuery(event.target.value)}
               maxLength={50}
@@ -170,15 +152,60 @@ export function RecipesScreen() {
               </button>
             )}
           </div>
+          {/* 탐색 sorts with the quick chips below; 내 레시피 has no chips, so the dropdown stays. */}
+          {mine && (
+            <select
+              aria-label="정렬"
+              value={sort}
+              onChange={(event) => update({ sort: event.target.value as typeof sort })}
+              className="min-h-11 shrink-0 rounded-sm border border-border-strong bg-canvas px-2 text-label text-ink outline-none focus:border-secondary focus:ring-2 focus:ring-primary-soft"
+            >
+              {RECIPE_SORT_CHIPS.map((value) => (
+                <option key={value} value={value}>
+                  {RECIPE_SORT_OPTION_LABELS[value]}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            type="button"
+            aria-label={filterCount > 0 ? `필터, ${filterCount}개 적용` : "필터"}
+            aria-haspopup="dialog"
+            onClick={() => setFilterOpen(true)}
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-sm border border-border-strong bg-canvas px-3 text-label text-ink"
+          >
+            <SlidersHorizontal className="size-4" aria-hidden />
+            필터
+            {filterCount > 0 && (
+              <span aria-hidden className="flex size-5 items-center justify-center rounded-full bg-primary text-badge text-on-primary">
+                {filterCount}
+              </span>
+            )}
+          </button>
         </div>
+        {!mine && (
+          <div className="flex items-center gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]" role="group" aria-label="빠른 선택">
+            {RECIPE_QUICK_SORTS.map((value) => (
+              <FilterChip key={value} selected={sort === value} onClick={() => update({ sort: value })}>
+                {RECIPE_QUICK_SORT_LABELS[value]}
+              </FilterChip>
+            ))}
+            <span aria-hidden className="h-6 w-px shrink-0 bg-hairline" />
+            {RECIPE_QUICK_CATEGORIES.map((value) => (
+              <FilterChip key={value} selected={category === value} onClick={() => update({ category: category === value ? null : value })}>
+                {CATEGORY_LABELS[value]}
+              </FilterChip>
+            ))}
+          </div>
+        )}
       </div>
 
-      <section className="page-x pb-20" aria-label="레시피 목록">
+      <section className="page-x pt-3 pb-20" aria-label="레시피 목록">
         {recipes.isPending ? (
           <LoadingState label="레시피를 불러오는 중" />
         ) : recipes.isError ? (
           <ErrorState message={errorMessage(recipes.error)} onRetry={() => recipes.refetch()} retrying={recipes.isFetching} />
-        ) : recipes.data.length === 0 && q ? (
+        ) : visible && visible.length === 0 && q ? (
           <EmptyState
             title={`'${q}' 이름의 레시피가 없어요`}
             description="다른 이름으로 찾거나 검색어를 지워 주세요."
@@ -188,27 +215,43 @@ export function RecipesScreen() {
               </Button>
             }
           />
-        ) : recipes.data.length === 0 ? (
+        ) : visible && visible.length === 0 ? (
           <EmptyState
-            title={category ? `${CATEGORY_LABELS[category]} 레시피가 없어요` : mine ? "내 레시피가 없어요" : "저장된 레시피가 없어요"}
-            description="레시피 URL을 추가하면 식단에 사용할 수 있어요."
-            action={<Button onClick={openAdd}>레시피 추가</Button>}
+            title={
+              status !== "all"
+                ? `${RECIPE_STATUS_FILTER_LABELS[status]} 레시피가 없어요`
+                : category
+                  ? `${CATEGORY_LABELS[category]} 레시피가 없어요`
+                  : mine
+                    ? "내 레시피가 없어요"
+                    : "저장된 레시피가 없어요"
+            }
+            description="레시피 URL을 등록하면 식단에 사용할 수 있어요."
+            action={
+              <InternalLink href="/recipes/new" variant="primary">
+                레시피 등록
+              </InternalLink>
+            }
           />
         ) : (
-          <ul className="flex flex-col gap-3">
-            {recipes.data.map((recipe) => (
-              <RecipeListItem
-                key={recipe.id}
-                recipe={recipe}
-                highlighted={recipe.id === highlightId}
-                retrying={retry.isPending && retry.variables === recipe.id}
-                onOpen={(r) => router.push(RECIPE_ROUTES.detail(r.id))}
-                onReview={(r) => setRevisionTargetId(r.id)}
-                onRetry={onRetry}
-                onDelete={(target) => requireAuth(() => setDeleteTarget(target), { reason: "delete-recipe" })}
-              />
-            ))}
-          </ul>
+          <div className="flex flex-col gap-5">
+            {collecting.length > 0 && (
+              <ul aria-label="분석 중인 레시피" className="flex flex-col gap-3">
+                {collecting.map((recipe) => (
+                  <RecipeProgressCard key={recipe.id} recipe={recipe} />
+                ))}
+              </ul>
+            )}
+            {attention.length > 0 && (
+              <section aria-labelledby="attention-title">
+                <h2 id="attention-title" className="mb-2 text-heading-sm text-ink">
+                  검토 필요 {attention.length}건
+                </h2>
+                <ul className="flex flex-col gap-3">{attention.map(renderItem)}</ul>
+              </section>
+            )}
+            {rest.length > 0 && <ul className="flex flex-col gap-3">{rest.map(renderItem)}</ul>}
+          </div>
         )}
         {recipes.isSuccess && recipes.hasNextPage && (
           <div className="mt-4 flex">
@@ -219,8 +262,16 @@ export function RecipesScreen() {
         )}
       </section>
 
-      <FloatingActionButton label="레시피 추가" onClick={openAdd} />
-      <AddRecipeModal open={addOpen} onClose={() => setAddOpen(false)} />
+      <RecipeFilterSheet
+        open={filterOpen}
+        filters={filters}
+        withStatus={mine}
+        onClose={() => setFilterOpen(false)}
+        onApply={(next) => {
+          update(next);
+          setFilterOpen(false);
+        }}
+      />
       <RecipeRevisionModal recipe={revisionTarget} onClose={() => setRevisionTargetId(null)} />
       <Modal
         open={deletePresence.open}
