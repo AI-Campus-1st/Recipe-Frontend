@@ -22,7 +22,6 @@ import {
   RECIPE_QUICK_CATEGORIES,
   RECIPE_QUICK_SORT_LABELS,
   RECIPE_QUICK_SORTS,
-  RECIPE_ROUTES,
   RECIPE_SORT_CHIPS,
   RECIPE_SORT_OPTION_LABELS,
   RECIPE_STATUS_FILTER_LABELS,
@@ -106,7 +105,6 @@ export function RecipesScreen({ mine = false }: RecipesScreenProps) {
       recipe={recipe}
       highlighted={recipe.id === highlightId}
       retrying={retry.isPending && retry.variables === recipe.id}
-      onOpen={(r) => router.push(RECIPE_ROUTES.detail(r.id))}
       onReview={(r) => setRevisionTargetId(r.id)}
       onRetry={onRetry}
       onDelete={(target) => requireAuth(() => setDeleteTarget(target), { reason: "delete-recipe" })}

@@ -45,7 +45,7 @@ test("add a recipe by link, watch it collect, review it and see it saved", async
   await expect(item.getByText("저장 완료")).toBeVisible();
 
   // Saved recipes open their detail screen.
-  await page.getByRole("button", { name: "제육볶음 상세 보기" }).click();
+  await page.getByRole("link", { name: "제육볶음 상세 보기" }).click();
   await expect(page).toHaveURL(/\/recipes\/r-jeyuk$/);
   await expect(page.getByRole("heading", { level: 2, name: "제육볶음" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "재료" })).toBeVisible();
@@ -161,7 +161,7 @@ test("record today's meal from home: the cooking-log sheet, not cook mode; the r
 
 test("like another user's recipe and record cooking without a meal, counts follow and persist", async ({ page }) => {
   await freshStart(page, "/explore");
-  await page.getByRole("button", { name: "잡채 상세 보기" }).click();
+  await page.getByRole("link", { name: "잡채 상세 보기" }).click();
   await expect(page).toHaveURL(/\/recipes\/r-c-japchae$/);
   const stats = page.getByRole("list", { name: "레시피 집계" });
   await expect(stats.getByLabel("추천 40개")).toBeVisible();

@@ -34,7 +34,7 @@ test("tokens: paper page, white home, deep-green field, no shadow except the ＋
 
 test("screens in the new system: explore, detail, record sheet, register, 내 레시피, MY, login, gate", async ({ page }) => {
   await freshStart(page, "/explore");
-  await expect(page.getByRole("button", { name: "잡채 상세 보기" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "잡채 상세 보기" })).toBeVisible();
   await shot(page, "05-explore");
   await page.goto("/login");
   await expect(page.getByRole("heading", { level: 1, name: "로그인" })).toBeVisible();
