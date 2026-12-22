@@ -1,10 +1,7 @@
 "use client";
 
 import { CheckCircle2, Circle } from "lucide-react";
-import { useState } from "react";
 import { Accordion } from "@/components/Accordion";
-import { Button } from "@/components/Button";
-import { FloatingActionButton } from "@/components/FloatingActionButton";
 import { InternalLink } from "@/components/Link";
 import { RecipeCard } from "@/components/RecipeCard";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -18,11 +15,9 @@ import { AuthStatus } from "@/features/auth/AuthStatus";
 import { IngredientList } from "@/features/recipe-view/IngredientList";
 import { cookHref } from "@/features/meal-plans/DayMealItem";
 import { useTodayMeal } from "@/features/meal-plans/hooks";
-import { AddRecipeModal } from "@/features/recipes/AddRecipeModal";
 
 export function HomeScreen() {
   const today = useTodayMeal();
-  const [addOpen, setAddOpen] = useState(false);
   const meal = today.data?.meal ?? null;
 
   return (
@@ -41,7 +36,11 @@ export function HomeScreen() {
             description={today.data.hasSavedRecipes ? "주간 식단에서 오늘 식단을 만들어 보세요." : "먼저 레시피를 등록하면 식단을 만들 수 있어요."}
             action={
               <>
-                {!today.data.hasSavedRecipes && <Button onClick={() => setAddOpen(true)}>레시피 추가</Button>}
+                {!today.data.hasSavedRecipes && (
+                  <InternalLink href="/recipes/new" variant="primary">
+                    레시피 등록
+                  </InternalLink>
+                )}
                 <InternalLink href="/weekly" variant={today.data.hasSavedRecipes ? "primary" : "secondary"}>
                   식단 만들기
                 </InternalLink>
@@ -58,8 +57,6 @@ export function HomeScreen() {
           </InternalLink>
         </BottomActionBar>
       )}
-      <FloatingActionButton label="레시피 추가" onClick={() => setAddOpen(true)} raised={!!meal} />
-      <AddRecipeModal open={addOpen} onClose={() => setAddOpen(false)} />
     </>
   );
 }

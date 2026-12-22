@@ -70,6 +70,7 @@ export function RecipeListItem({ recipe, highlighted, retrying, onOpen, onReview
       className={cn(
         "rounded-md border bg-canvas p-4 transition-colors",
         highlighted ? "border-secondary ring-2 ring-primary" : "border-hairline",
+        recipe.status === "needs_review" && owned && !highlighted && "border-warning/60 bg-surface-soft",
       )}
     >
       <div className="relative">
@@ -99,8 +100,8 @@ export function RecipeListItem({ recipe, highlighted, retrying, onOpen, onReview
 
       {owned && recipe.status === "needs_review" && (
         <div className="mt-3 flex">
-          <Button size="sm" variant="secondary" className="flex-1" onClick={() => onReview(recipe)}>
-            정보 확인하기
+          <Button size="sm" className="flex-1" onClick={() => onReview(recipe)}>
+            검토하고 저장하기
           </Button>
         </div>
       )}

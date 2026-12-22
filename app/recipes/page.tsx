@@ -8,7 +8,7 @@ export default function RecipesPage() {
   return (
     <AuthGuard gate="recipes">
       <Suspense fallback={<LoadingState />}>
-        <RecipesScreen />
+        <RecipesScreen mine />
       </Suspense>
     </AuthGuard>
   );

@@ -146,6 +146,7 @@ describe("HomeScreen", () => {
     renderWithProviders(<HomeScreen />);
     expect(await screen.findByText("오늘 확정된 메뉴가 없습니다.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "식단 만들기" })).toHaveAttribute("href", "/weekly");
-    expect(screen.getAllByRole("button", { name: "레시피 추가" }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: "레시피 등록" })).toHaveAttribute("href", "/recipes/new");
+    expect(screen.queryByRole("button", { name: "레시피 추가" })).not.toBeInTheDocument();
   });
 });
