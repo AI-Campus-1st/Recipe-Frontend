@@ -38,6 +38,7 @@ export function CookingLogItem({ log, recipe }: CookingLogItemProps) {
     <li>
       <NextLink
         href={RECIPE_ROUTES.detail(recipe.id)}
+        prefetch={false}
         className="flex min-h-11 items-start gap-3 rounded-md border border-hairline bg-surface p-3 text-body-md"
       >
         <RecipeImage src={recipe.imageUrl} alt={title} width={72} height={72} className="size-18 shrink-0 rounded-[8px]" />

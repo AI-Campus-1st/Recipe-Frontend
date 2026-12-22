@@ -71,7 +71,7 @@ test("guests: 내 레시피 and MY show the gate, the tab bar stays", async ({ p
 
   await page.getByRole("link", { name: /둘러보기/ }).click();
   await expect(page).toHaveURL(/\/explore$/);
-  await expect(page.getByRole("button", { name: "제육볶음 상세 보기" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "제육볶음 상세 보기" })).toBeVisible();
 });
 
 test("a guest's like continues after login from the sheet", async ({ page }) => {
@@ -108,7 +108,7 @@ test("session expiry shows the sheet over the screen; 나중에 continues as a g
   await page.goto("/explore");
   const sheet = page.getByRole("dialog", { name: "로그인이 만료됐어요" });
   await expect(sheet).toBeVisible();
-  await expect(page.getByRole("button", { name: "제육볶음 상세 보기" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "제육볶음 상세 보기" })).toBeVisible();
   await page.waitForTimeout(400);
   await shot(page, "07-session-expired-sheet");
   await expect(sheet.getByRole("link", { name: "다시 로그인" })).toHaveAttribute("href", "/login?next=%2Fexplore&reason=expired");

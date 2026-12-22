@@ -1,6 +1,7 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
+import NextLink from "next/link";
 import { Accordion } from "@/components/Accordion";
 import { Button } from "@/components/Button";
 import { RecipeImage } from "@/components/RecipeCard";
@@ -9,6 +10,7 @@ import { cn } from "@/lib/cn";
 import type { Recipe } from "@/lib/api/contracts";
 import { formatMinutes, recipeTitle } from "@/lib/format";
 import { CookingLogItem } from "@/features/recipe-view/CookingLogItem";
+import { RECIPE_ROUTES } from "./constants";
 import { CATEGORY_LABELS, STATUS_BADGE } from "./labels";
 import { RecipeGradeBadge } from "./RecipeGradeBadge";
 import { RecipeStatsRow } from "./RecipeStatsRow";
@@ -17,14 +19,12 @@ interface RecipeListItemProps {
   recipe: Recipe;
   highlighted?: boolean;
   retrying?: boolean;
-  /** Open the recipe detail screen (saved recipes only). */
-  onOpen: (recipe: Recipe) => void;
   onReview: (recipe: Recipe) => void;
   onRetry: (recipe: Recipe) => void;
   onDelete: (recipe: Recipe) => void;
 }
 
-export function RecipeListItem({ recipe, highlighted, retrying, onOpen, onReview, onRetry, onDelete }: RecipeListItemProps) {
+export function RecipeListItem({ recipe, highlighted, retrying, onReview, onRetry, onDelete }: RecipeListItemProps) {
   const title = recipeTitle(recipe.title);
   const badge = STATUS_BADGE[recipe.status];
   // Recipes still being collected or reviewed have no confirmed detail to show yet.
@@ -75,14 +75,15 @@ export function RecipeListItem({ recipe, highlighted, retrying, onOpen, onReview
     >
       <div className="relative">
         {openable ? (
-          <button
-            type="button"
-            onClick={() => onOpen(recipe)}
+          // No prefetch: the list grows with every "더 보기".
+          <NextLink
+            href={RECIPE_ROUTES.detail(recipe.id)}
+            prefetch={false}
             aria-label={`${title} 상세 보기`}
-            className="flex w-full gap-3 rounded-sm text-left"
+            className="flex w-full gap-3 rounded-sm"
           >
             {summary}
-          </button>
+          </NextLink>
         ) : (
           <div className="flex gap-3">{summary}</div>
         )}

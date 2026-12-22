@@ -157,8 +157,8 @@ export function useCreateRecipe() {
 }
 
 /** Units change only from the admin page, so the list is cached for the session. */
-export function useUnits() {
-  return useQuery({ queryKey: queryKeys.units, queryFn: () => unitsApi.list(), staleTime: Infinity, gcTime: Infinity });
+export function useUnits({ enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({ queryKey: queryKeys.units, queryFn: () => unitsApi.list(), staleTime: Infinity, gcTime: Infinity, enabled });
 }
 
 /* ---------- View, like and cook counts (RECIPE-005) ---------- */

@@ -605,15 +605,25 @@ describe("RecipesScreen", () => {
   });
 
   it("opens the detail screen only for saved recipes", async () => {
-    const user = userEvent.setup();
-    routerMock.push.mockClear();
     renderWithProviders(<RecipesScreen />);
     const saved = await screen.findByRole("listitem", { name: "제육볶음" });
-    await user.click(within(saved).getByRole("button", { name: "제육볶음 상세 보기" }));
-    expect(routerMock.push).toHaveBeenCalledWith("/recipes/r-jeyuk");
+    expect(within(saved).getByRole("link", { name: "제육볶음 상세 보기" })).toHaveAttribute("href", "/recipes/r-jeyuk");
 
     const review = screen.getByRole("listitem", { name: "어묵볶음" });
-    expect(within(review).queryByRole("button", { name: /상세 보기/ })).not.toBeInTheDocument();
+    expect(within(review).queryByRole("link", { name: /상세 보기/ })).not.toBeInTheDocument();
+  });
+
+  it("keeps a card's buttons outside its link, so they do not navigate", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<RecipesScreen mine />);
+    const card = await screen.findByRole("listitem", { name: "제육볶음" });
+    const link = within(card).getByRole("link", { name: "제육볶음 상세 보기" });
+    expect(link.querySelector("a, button")).toBeNull();
+    const remove = within(card).getByRole("button", { name: "제육볶음 삭제" });
+    expect(remove.closest("a")).toBeNull();
+    await user.click(remove);
+    expect(screen.getByRole("dialog", { name: "레시피 삭제" })).toBeInTheDocument();
+    expect(routerMock.push).not.toHaveBeenCalled();
   });
 
   it("confirms a reviewed recipe", async () => {

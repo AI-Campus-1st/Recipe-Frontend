@@ -112,7 +112,7 @@ test("search and chips on home open the explore list; 홈 stays lit, back return
   await page.getByRole("searchbox", { name: "레시피 검색" }).press("Enter");
   await expect(page).toHaveURL(/\/explore\?q=%EA%B9%80%EC%B9%98$/);
   await expect(page.getByRole("searchbox", { name: "레시피 이름 검색" })).toHaveValue("김치");
-  await expect(page.getByRole("button", { name: /^김치볶음밥 상세 보기$/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^김치볶음밥 상세 보기$/ })).toBeVisible();
   await expect(nav.getByRole("link", { name: "홈" })).toHaveAttribute("aria-current", "page");
   await page.evaluate(() => document.fonts.ready);
   await shot(page, "05-explore-from-search");
@@ -123,7 +123,7 @@ test("search and chips on home open the explore list; 홈 stays lit, back return
   await expect(page).toHaveURL(/\/explore\?sort=cooks$/);
   await expect(page.getByRole("button", { name: "많이 만든" })).toHaveAttribute("aria-pressed", "true");
   await expect(nav.getByRole("link", { name: "홈" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("button", { name: /상세 보기$/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /상세 보기$/ }).first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await shot(page, "06-explore-from-chip");
 });

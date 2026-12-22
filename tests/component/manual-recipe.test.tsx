@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -7,6 +7,7 @@ import { ManualRecipeModal } from "@/features/recipes/ManualRecipeModal";
 import { API_BASE_URL } from "@/lib/api/client";
 import type { RecipeCreateRequest } from "@/lib/api/contracts";
 import { server } from "@/mocks/server";
+import { signInAsDemo, signOutForTest } from "../auth-helpers";
 import { routerMock } from "../router-mock";
 import { renderWithProviders } from "../test-utils";
 
@@ -29,6 +30,23 @@ describe("ManualRecipeModal (RECIPE-001)", () => {
     renderWithProviders(<NewRecipeScreen />);
     await user.click(screen.getByRole("button", { name: "직접 입력하기" }));
     expect(await screen.findByRole("dialog", { name: "레시피 직접 입력" })).toBeInTheDocument();
+  });
+
+  it("sends no /units request for a guest, and loads the units once they have logged in", async () => {
+    const user = userEvent.setup();
+    const paths: string[] = [];
+    server.events.on("request:start", ({ request }) => void paths.push(new URL(request.url).pathname));
+    signOutForTest();
+    renderWithProviders(<NewRecipeScreen />);
+    await user.click(screen.getByRole("button", { name: "직접 입력하기" })); // asks to log in instead
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(paths).not.toContain("/units");
+
+    act(() => void signInAsDemo());
+    expect(paths).not.toContain("/units"); // still closed
+    await user.click(screen.getByRole("button", { name: "직접 입력하기" }));
+    expect(await screen.findByRole("option", { name: "큰술" })).toBeInTheDocument();
+    expect(paths.filter((path) => path === "/units")).toHaveLength(1);
   });
 
   it("does not submit without a title or ingredients and shows the messages under the fields", async () => {
