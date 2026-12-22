@@ -29,7 +29,7 @@ describe("BottomNavigation (UI-001)", () => {
   });
 
   it("hides on recipe detail, add, cooking, login and sign-up, and shows elsewhere", () => {
-    for (const path of ["/recipes/r-jeyuk", "/recipes/new", "/cook/e1", "/login", "/signup"]) expect(isBottomNavHidden(path)).toBe(true);
+    for (const path of ["/recipes/r-jeyuk", "/recipes/new", "/login", "/signup"]) expect(isBottomNavHidden(path)).toBe(true);
     for (const path of ["/", "/explore", "/meals", "/meals/shopping", "/recipes", "/my"]) expect(isBottomNavHidden(path)).toBe(false);
     locationMock.pathname = "/recipes/r-jeyuk";
     renderWithProviders(<AppShell>내용</AppShell>);

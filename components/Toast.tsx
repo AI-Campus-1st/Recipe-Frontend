@@ -18,6 +18,8 @@ interface ToastItem extends ToastOptions {
 
 interface ToastContextValue {
   show: (options: ToastOptions) => void;
+  /** Closes every visible toast (a sheet opening should not sit under an old message). */
+  dismissAll: () => void;
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -54,12 +56,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [dismiss],
   );
 
+  const dismissAll = useCallback(() => {
+    timers.current.forEach((timer) => clearTimeout(timer));
+    timers.current.clear();
+    setToasts([]);
+  }, []);
+
   useEffect(() => {
     const map = timers.current;
     return () => map.forEach((timer) => clearTimeout(timer));
   }, []);
 
-  const value = useMemo(() => ({ show }), [show]);
+  const value = useMemo(() => ({ show, dismissAll }), [show, dismissAll]);
 
   return (
     <ToastContext.Provider value={value}>
@@ -112,6 +120,13 @@ function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
     </div>
   );
 }
+
+/** For shared UI that may render without a provider (tests, isolated stories): a no-op then. */
+export function useDismissToasts(): () => void {
+  return useContext(ToastContext)?.dismissAll ?? noop;
+}
+
+const noop = () => {};
 
 export function useToast(): ToastContextValue {
   const context = useContext(ToastContext);

@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { filterRecipesByName } from "@/features/recipes/search";
 import type { Recipe } from "@/lib/api/contracts";
 import { buildCoupangSearchUrl } from "@/lib/coupang";
-import { addDays, startOfWeek, weeksOfMonth } from "@/lib/date";
+import { addDays, startOfWeek } from "@/lib/date";
 import { formatQuantity } from "@/lib/format";
 import { scaleQuantity } from "@/services/scaling";
-import { aggregateShoppingItems, carryOverChecked, mergeAmounts, normalizeIngredientName } from "@/services/shopping";
+import { aggregateShoppingItems, mergeAmounts, normalizeIngredientName } from "@/services/shopping";
 
 describe("buildCoupangSearchUrl (F-07)", () => {
   it("URL-encodes Korean and spaces", () => {
@@ -24,11 +24,6 @@ describe("date policy", () => {
     expect(startOfWeek("2026-10-15")).toBe("2026-10-12");
     expect(startOfWeek("2026-10-18")).toBe("2026-10-12");
     expect(addDays("2026-10-31", 1)).toBe("2026-11-01");
-  });
-
-  it("includes every Monday-start week that overlaps the month", () => {
-    expect(weeksOfMonth("2026-10")).toEqual(["2026-09-28", "2026-10-05", "2026-10-12", "2026-10-19", "2026-10-26"]);
-    expect(weeksOfMonth("2026-11")[0]).toBe("2026-10-26");
   });
 });
 
@@ -72,10 +67,6 @@ describe("shopping aggregation (F-05)", () => {
     expect(items[0].amounts).toEqual([{ quantity: 1.5, unit: "대" }]);
     expect(items[0].sources.map((s) => s.recipeId)).toEqual(["r1", "r2"]);
     expect(normalizeIngredientName(" 대 파 ")).toBe("대파");
-  });
-
-  it("keeps checked state only for items still needed", () => {
-    expect([...carryOverChecked(new Set(["a", "b"]), ["b", "c"])]).toEqual(["b"]);
   });
 
   it("formats unknown quantities as 미확인", () => {

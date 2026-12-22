@@ -1,79 +1,81 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { mealPlansApi, sideDishesApi } from "@/lib/api/endpoints";
+import { mealPlansApi } from "@/lib/api/endpoints";
 import { queryKeys } from "@/lib/api/queryKeys";
-import type { CookingReviewRequest, ISODate, SetDayMealRequest } from "@/lib/api/contracts";
+import type { AddMealsRequest, CookingReviewRequest, ISODate, UpdateMealRequest } from "@/lib/api/contracts";
 
-export function useWeeklyPlan(weekStart: ISODate) {
-  return useQuery({ queryKey: queryKeys.week(weekStart), queryFn: () => mealPlansApi.week(weekStart) });
+export function useMonthPlan(month: string, { enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({ queryKey: queryKeys.month(month), queryFn: () => mealPlansApi.month(month), enabled });
 }
 
-export function useMonthSummary(month: string) {
-  return useQuery({ queryKey: queryKeys.month(month), queryFn: () => mealPlansApi.month(month) });
-}
-
-export function useMealDetail(entryId: string) {
-  return useQuery({ queryKey: queryKeys.meal(entryId), queryFn: () => mealPlansApi.detail(entryId) });
-}
-
+/** Today's meals for the home lead; refetches with every meal or log change. */
 export function useTodayMeals({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({ queryKey: queryKeys.today, queryFn: () => mealPlansApi.today(), enabled });
 }
 
 /**
- * Meal plan changes also change the shopping list, today's meal and cooking views.
- * `mealPlansAll` covers every week (including the next week a day may fall into) and month summaries.
+ * Every meal change moves the calendar, the home lead, the shopping lists (needed counts, returned items) and,
+ * for completion, the recipe stats and MY: one place to invalidate so no screen is left stale.
  */
-function useInvalidatePlans() {
+function useInvalidateMeals() {
   const queryClient = useQueryClient();
   return () => {
-    for (const queryKey of [queryKeys.mealPlansAll, queryKeys.shoppingAll, queryKeys.today, queryKeys.mealAll, queryKeys.recipesAll, queryKeys.mySummary, queryKeys.cookingLogs]) {
+    for (const queryKey of [
+      queryKeys.mealPlansAll,
+      queryKeys.today,
+      queryKeys.shoppingAll,
+      queryKeys.recipesAll,
+      queryKeys.mySummary,
+      queryKeys.cookingLogs,
+    ]) {
       void queryClient.invalidateQueries({ queryKey });
     }
   };
 }
 
-/* ---------- MEAL-001: manual day meal ---------- */
+export function useAddMeals(date: ISODate) {
+  const invalidate = useInvalidateMeals();
+  return useMutation({ mutationFn: (body: AddMealsRequest) => mealPlansApi.addMeals(date, body), onSuccess: invalidate });
+}
 
-/** Creates or replaces one date's meal with exactly the checked recipes. */
-export function useSetDayMeal() {
-  const invalidate = useInvalidatePlans();
+export function useUpdateMeal() {
+  const invalidate = useInvalidateMeals();
   return useMutation({
-    mutationFn: ({ date, ...body }: SetDayMealRequest & { date: ISODate }) => mealPlansApi.setDay(date, body),
+    mutationFn: ({ entryId, ...body }: UpdateMealRequest & { entryId: string }) => mealPlansApi.update(entryId, body),
     onSuccess: invalidate,
   });
 }
 
-export function useClearDayMeal() {
-  const invalidate = useInvalidatePlans();
-  return useMutation({ mutationFn: (date: ISODate) => mealPlansApi.clearDay(date), onSuccess: invalidate });
+export function useRemoveMeal() {
+  const invalidate = useInvalidateMeals();
+  return useMutation({ mutationFn: (entryId: string) => mealPlansApi.remove(entryId), onSuccess: invalidate });
 }
 
-/** Linked sides of the chosen main recipe (auto-checked in the day meal modal). Idle without a recipe. */
-export function useLinkedSides(recipeId: string | null) {
-  return useQuery({
-    queryKey: queryKeys.sideDishes(recipeId ?? ""),
-    queryFn: () => sideDishesApi.list(recipeId ?? ""),
-    enabled: recipeId !== null,
-  });
-}
-
-/** Undoes completion; the meal's current cooking logs (ratings and memos included) are deleted. */
 export function useUncompleteMeal() {
-  const invalidate = useInvalidatePlans();
+  const invalidate = useInvalidateMeals();
   return useMutation({ mutationFn: (entryId: string) => mealPlansApi.uncomplete(entryId), onSuccess: invalidate });
 }
 
-export function useCompleteMeal() {
-  const invalidate = useInvalidatePlans();
-  return useMutation({ mutationFn: (entryId: string) => mealPlansApi.complete(entryId), onSuccess: invalidate });
-}
-
-export function useReviewCookingLog() {
-  const invalidate = useInvalidatePlans();
+/**
+ * 기록하기 on a meal: completes the entry (one cooking log per entry, idempotent) and, when a rating is given, saves rating and
+ * memo to that same log. A failed review after a successful completion keeps the completion and reports `reviewFailed`.
+ */
+export function useRecordMeal() {
+  const invalidate = useInvalidateMeals();
   return useMutation({
-    mutationFn: ({ logId, ...body }: CookingReviewRequest & { logId: string }) => mealPlansApi.review(logId, body),
-    onSuccess: invalidate,
+    mutationFn: async ({ entryId, review }: { entryId: string; review: CookingReviewRequest | null }) => {
+      const { entry } = await mealPlansApi.complete(entryId);
+      if (!review) return { entry, reviewFailed: null as unknown };
+      try {
+        const logId = entry.cookingLogId;
+        if (!logId) throw new Error("cooking log missing");
+        await mealPlansApi.review(logId, review);
+        return { entry, reviewFailed: null as unknown };
+      } catch (error) {
+        return { entry, reviewFailed: error };
+      }
+    },
+    onSettled: invalidate,
   });
 }

@@ -9,26 +9,35 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { useToast } from "@/components/Toast";
 import { cn } from "@/lib/cn";
 import { errorMessage } from "@/lib/api/client";
-import type { ISODate, ShoppingItem, SubstituteCandidate, SubstituteTarget } from "@/lib/api/contracts";
-import { formatDateWithWeekday } from "@/lib/date";
+import type { ShoppingItem, SubstituteCandidate, SubstituteTarget } from "@/lib/api/contracts";
+import { formatDateWithWeekday, parseISODate } from "@/lib/date";
 import { formatQuantity, recipeTitle } from "@/lib/format";
+import { withEulReul, withRo } from "@/lib/korean";
 import { useApplySubstitute, useSubstituteOptions } from "./hooks";
+import type { ShoppingRangeKey } from "./range";
 
 interface SubstituteModalProps {
-  weekStart: ISODate;
+  range: ShoppingRangeKey;
   item: ShoppingItem | null;
   onClose: () => void;
 }
 
+/** "크림 파스타 · 12/24 · 150ml" under the title; with several meals the list below picks one. */
+function describeTarget(target: SubstituteTarget | undefined, count: number): string | undefined {
+  if (!target || count !== 1) return count > 1 ? "대체할 메뉴를 고르면 그 메뉴에만 적용돼요." : undefined;
+  const date = parseISODate(target.date);
+  return `${recipeTitle(target.recipeTitle)} · ${date.getMonth() + 1}/${date.getDate()}`;
+}
+
 const targetKey = (t: Pick<SubstituteTarget, "entryId" | "recipeId">) => `${t.entryId}:${t.recipeId}`;
 
-export function SubstituteModal({ weekStart, item, onClose }: SubstituteModalProps) {
+export function SubstituteModal({ range, item, onClose }: SubstituteModalProps) {
   const presence = useModalPresence(item);
   if (!presence.value) return null;
   return (
     <SubstituteModalBody
       key={presence.value.id}
-      weekStart={weekStart}
+      range={range}
       item={presence.value}
       onClose={onClose}
       open={presence.open}
@@ -38,15 +47,15 @@ export function SubstituteModal({ weekStart, item, onClose }: SubstituteModalPro
 }
 
 function SubstituteModalBody({
-  weekStart,
+  range,
   item,
   onClose,
   open,
   onExited,
-}: { weekStart: ISODate; item: ShoppingItem; onClose: () => void } & ModalPresenceProps) {
+}: { range: ShoppingRangeKey; item: ShoppingItem; onClose: () => void } & ModalPresenceProps) {
   const toast = useToast();
-  const options = useSubstituteOptions(weekStart, item.id);
-  const apply = useApplySubstitute(weekStart);
+  const options = useSubstituteOptions(range, item.id);
+  const apply = useApplySubstitute(range);
   const [selectedTarget, setSelectedTarget] = useState<string | null>(null);
   const [candidateId, setCandidateId] = useState<string | null>(null);
   const [confirmedUncertain, setConfirmedUncertain] = useState(false);
@@ -64,7 +73,7 @@ function SubstituteModalBody({
         onSuccess: () => {
           toast.show({
             type: "success",
-            message: `${recipeTitle(target.recipeTitle)}의 ${target.originalName}을(를) ${candidate.name}(으)로 바꿨어요.`,
+            message: `${recipeTitle(target.recipeTitle)}의 ${withEulReul(target.originalName)} ${withRo(candidate.name)} 바꿨어요. 이 레시피에만 적용돼요.`,
           });
           onClose();
         },
@@ -79,18 +88,18 @@ function SubstituteModalBody({
       open={open}
       onExited={onExited}
       onClose={onClose}
-      title="대체 관리"
-      description="선택한 날짜의 레시피에만 적용돼요. 같은 재료를 쓰는 다른 레시피의 필요량은 그대로 유지돼요."
+      title={`${item.name} 대체`}
+      description={describeTarget(target, targets.length)}
       busy={apply.isPending}
       footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={apply.isPending}>
-            취소
-          </Button>
+        <div className="flex flex-col gap-1">
           <Button onClick={submit} loading={apply.isPending} disabled={!candidate || needsConfirm}>
-            이 메뉴에 적용
+            {candidate ? `${withRo(candidate.name)} 바꾸기` : "바꿀 재료를 골라 주세요"}
           </Button>
-        </>
+          <Button variant="ghost" onClick={onClose} disabled={apply.isPending}>
+            원래 재료 그대로 사기
+          </Button>
+        </div>
       }
     >
       {options.isPending ? (
@@ -187,16 +196,14 @@ function CandidateOption({ candidate, selected, onSelect }: { candidate: Substit
       />
       <span className="flex min-w-0 flex-col gap-1 text-body-md">
         <span className="flex flex-wrap items-center gap-2">
-          <span className="font-semibold text-ink">{candidate.name}</span>
-          <span className={candidate.quantity === null ? "text-warning" : "text-body"}>
-            {formatQuantity(candidate.quantity, candidate.unit)}
-          </span>
+          <span className="text-body-lg font-bold text-ink">{candidate.name}</span>
           {candidate.uncertain && <StatusBadge tone="warning">확인 필요</StatusBadge>}
         </span>
-        {candidate.ratio && <span className="text-caption text-muted">비율 {candidate.ratio}</span>}
-        <span className="text-body">맛 차이: {candidate.tasteDifference}</span>
-        <span className="text-body">조리 변경: {candidate.cookingChange ?? "없음"}</span>
-        {candidate.caution && <span className="text-warning">주의: {candidate.caution}</span>}
+        <span className="text-body-md text-muted">
+          {formatQuantity(candidate.quantity, candidate.unit)} · {candidate.tasteDifference}
+        </span>
+        {candidate.cookingChange && <span className="text-body-md text-muted">조리 변경: {candidate.cookingChange}</span>}
+        {candidate.caution && <span className="text-body-md text-warning">{candidate.caution}</span>}
       </span>
     </label>
   );

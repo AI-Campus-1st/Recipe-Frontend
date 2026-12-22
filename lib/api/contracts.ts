@@ -216,117 +216,63 @@ export interface SideDishRecommendationResponse {
   candidates: SideDishCandidate[];
 }
 
-/* ---------- Meal plans (F-08, F-10) ---------- */
+/* ---------- Meal plans (API_SPEC.md §4, month calendar) ---------- */
 
-export interface MealPlanEntry {
+/** A planned recipe in the calendar: `RecipeSummary` plus grade and category. */
+export interface MealRecipe extends RecipeSummary {
+  grade: RecipeGrade | null;
+  category: RecipeCategory | null;
+}
+
+/** One planned recipe on one date (date + recipe = one row); servings, completion and cooking log are its own. */
+export interface MealEntry {
   id: string;
   date: ISODate;
-  mainRecipe: RecipeSummary;
-  sideRecipes: RecipeSummary[];
-  servings: number;
-  completedAt: ISODateTime | null;
-  /** Current completion log of the main recipe. */
-  cookingLogId: string | null;
-}
-
-export interface WeeklyMealPlan {
-  weekStart: ISODate;
-  weekEnd: ISODate;
-  entries: MealPlanEntry[];
-}
-
-/* MEAL-001: manual day meal (`PUT /meal-plans/days/{date}`) */
-export interface SetDayMealRequest {
-  mainRecipeId: string;
-  /** Saved exactly as sent (empty array allowed); linked sides are not added by the server. */
-  sideRecipeIds: string[];
+  recipe: MealRecipe;
   /** Integer 1–20. */
   servings: number;
-}
-
-export interface MonthWeekSummary {
-  weekStart: ISODate;
-  weekEnd: ISODate;
-  hasMeals: boolean;
-}
-
-export interface MonthSummary {
-  month: string; // YYYY-MM
-  weeks: MonthWeekSummary[];
-}
-
-/* ---------- Cooking view ---------- */
-
-export interface ScaledIngredient {
-  id: string;
-  name: string;
-  /** Quantity scaled to the planned servings; null when it cannot be determined. */
-  quantity: number | null;
-  unit: string | null;
-  /** Set when a substitute replaced the original ingredient for this meal. */
-  substitutedFrom: string | null;
-}
-
-export interface CookingRecipeView {
-  recipe: RecipeSummary;
-  baseServings: number | null;
-  steps: string[];
-  ingredients: ScaledIngredient[];
-  /** Cooking guidance for applied substitutes, kept apart from the original steps. */
-  substituteNotes: string[];
-  previousLogs: CookingLogSummary[];
-  sourceUrl: string | null;
-  /** This meal's completion log for this recipe (main or side); reviews are saved per recipe. */
+  completedAt: ISODateTime | null;
+  /** Current completion log (rated with `PUT /cooking-logs/{id}/review`). */
   cookingLogId: string | null;
 }
 
-export interface MealDetail {
-  entry: MealPlanEntry;
-  main: CookingRecipeView;
-  sides: CookingRecipeView[];
-}
-
-/**
- * One recipe of today's meal (`GET /meals/today`, Recipe-Backend#27 draft: one row per date and recipe, no main/side split).
- * Field names are a draft; the hooks in `features/meal-plans` are the only readers.
- */
-export interface TodayMealItem {
-  /** Meal entry of this date and recipe. */
-  id: string;
-  recipe: RecipeSummary;
-  category: RecipeCategory | null;
-  servings: number;
-  /** Set once the recipe has a cooking record for today. */
-  completedAt: ISODateTime | null;
-}
-
-export interface TodayMeals {
+export interface MealDay {
   date: ISODate;
-  items: TodayMealItem[];
+  meals: MealEntry[];
 }
 
-/** `GET /shopping-lists/summary` (Recipe-Backend#28 draft): only what the 장보기 badge needs. */
-export interface ShoppingSummary {
-  neededCount: number;
+/** `GET /meal-plans/months/{month}`: only dates that have meals (ascending), no days of neighbouring months. */
+export interface MonthPlan {
+  month: string; // YYYY-MM
+  days: MealDay[];
 }
 
-/** Pre-calendar shape of today's meal (one main + sides); the mock keeps it as a fixture for cooking-mode tests. */
-export interface TodayMealResponse {
-  date: ISODate;
-  meal: MealDetail | null;
-  hasSavedRecipes: boolean;
+/** `POST /meal-plans/days/{date}/meals`: 1–20 recipes at once, all or nothing. */
+export interface AddMealsRequest {
+  meals: Array<{ recipeId: string; servings: number }>;
 }
 
-export interface MealCookingLogRef {
-  recipeId: string;
-  cookingLogId: string;
+/** `PATCH /meal-plans/entries/{id}`: at least one of the two; `date` moves the entry (same id, shopping checks follow). */
+export interface UpdateMealRequest {
+  servings?: number;
+  date?: ISODate;
 }
 
 export interface CompleteMealResponse {
-  entry: MealPlanEntry;
-  /** One log per recipe of the meal: main first, then sides. */
-  cookingLogs: MealCookingLogRef[];
+  entry: MealEntry;
 }
+
+/** `GET /meals/today` */
+export interface TodayMealResponse {
+  date: ISODate;
+  meals: MealEntry[];
+  hasSavedRecipes: boolean;
+}
+
+/** Most meals one date can hold (API_SPEC.md §4). */
+export const MEALS_PER_DAY_MAX = 20;
+export const MEAL_SERVINGS_MIN = 1;
+export const MEAL_SERVINGS_MAX = 20;
 
 export const RATING_MIN = 1;
 export const RATING_MAX = 5;
@@ -337,7 +283,7 @@ export interface CookingReviewRequest {
   memo?: string | null;
 }
 
-/* ---------- Shopping list (F-05, F-06, F-07) ---------- */
+/* ---------- Shopping list (API_SPEC.md §6) ---------- */
 
 export interface ShoppingAmount {
   quantity: number | null;
@@ -362,28 +308,74 @@ export interface AppliedSubstitute {
   originalName: string;
 }
 
+/** A meal that caused a shortfall after the item was checked. */
+export interface ReturnedSource {
+  entryId: string;
+  date: ISODate;
+  recipeId: string;
+  recipeTitle: string | null;
+  reason: "new_meal" | "more_servings";
+  shortfall: ShoppingAmount[];
+}
+
+export type ShoppingItemStatus = "todo" | "checked" | "returned";
+
 export interface ShoppingItem {
-  /** Stable key: ingredient master ID (`ingredientId`). Preserved across recalculation. */
+  /** Stable key: ingredient master ID. Preserved across recalculation. */
   id: string;
   /** Current purchase target name (substitute name when one is applied). */
   name: string;
-  /** Amounts in compatible units are merged; incompatible units are listed separately. */
-  amounts: ShoppingAmount[];
+  /** `todo`: nothing covered; `checked`: all covered; `returned`: checked once, a later meal needs more. */
+  status: ShoppingItemStatus;
+  /** `status === "checked"`. */
   checked: boolean;
-  /** Recipe-level usage sources (kept for data integrity; not listed on the screen). */
+  /** Needed in the whole range. */
+  amounts: ShoppingAmount[];
+  /** Covered by the check. */
+  covered: ShoppingAmount[];
+  /** Still to buy now: equals `amounts` for `todo`, empty for `checked`. A null quantity means "new meal needs it too". */
+  shortfall: ShoppingAmount[];
+  returnedSources: ReturnedSource[];
   sources: ShoppingItemSource[];
   /** Present when this item exists because a substitute was applied. */
   substituteFor: AppliedSubstitute[];
   hasSubstituteCandidates: boolean;
 }
 
+export interface ShoppingMeal {
+  entryId: string;
+  date: ISODate;
+  recipeId: string;
+  recipeTitle: string | null;
+  servings: number;
+}
+
 export interface ShoppingList {
-  weekStart: ISODate;
-  weekEnd: ISODate;
-  hasConfirmedMeals: boolean;
+  from: ISODate;
+  to: ISODate;
+  mealCount: number;
+  /** Uncompleted meals in the range. */
+  meals: ShoppingMeal[];
   items: ShoppingItem[];
-  /** Items not yet prepared (not checked). */
+  /** `todo` + `returned`. */
   neededCount: number;
+  checkedCount: number;
+  /** Subset of `neededCount`. */
+  returnedCount: number;
+}
+
+/** `GET /shopping-lists/summary` (badges): same range rules, default today…+6 days. */
+export interface ShoppingSummary {
+  from: ISODate;
+  to: ISODate;
+  neededCount: number;
+  mealCount: number;
+}
+
+/** Range of a shopping request: omitted `from`/`to` mean today…+6 days; `to=next-meal` ends at the nearest uncompleted meal day. */
+export interface ShoppingRangeQuery {
+  from?: ISODate;
+  to?: ISODate | "next-meal";
 }
 
 export interface SubstituteCandidate {
@@ -417,7 +409,8 @@ export interface SubstituteOptions {
 
 export interface ApplySubstituteRequest {
   entryId: string;
-  recipeId: string;
+  /** Optional; when sent it must be the entry's recipe. */
+  recipeId?: string;
   candidateId: string;
   /** Required when the candidate is uncertain. */
   confirmedUncertain?: boolean;

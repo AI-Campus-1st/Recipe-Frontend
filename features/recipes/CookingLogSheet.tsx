@@ -14,7 +14,7 @@ import { recipeTitle } from "@/lib/format";
 import { useCreateCookingLog } from "./hooks";
 
 const FORM_ID = "cooking-log-form";
-const MEMO_MAX = 100;
+export const MEMO_MAX = 100;
 
 interface CookingLogSheetProps {
   /** The recipe to record; `null` closes the sheet. */
@@ -88,35 +88,7 @@ function CookingLogSheetBody({ recipe, onClose, open, onExited }: { recipe: Reci
           error={errors.cookedOn}
           hint={cookedOn ? formatDateWithWeekday(cookedOn) : undefined}
         />
-        <fieldset>
-          <legend className="mb-2 text-label text-ink">
-            별점 <span className="text-caption text-muted">선택</span>
-          </legend>
-          <div className="flex" role="radiogroup" aria-label="별점">
-            {Array.from({ length: RATING_MAX - RATING_MIN + 1 }, (_, i) => i + RATING_MIN).map((value) => {
-              const active = rating !== null && value <= rating;
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={rating === value}
-                  aria-label={`${value}점`}
-                  // Tapping the chosen star again clears the rating ("요리 완료"만 남기기).
-                  onClick={() => setRating(rating === value ? null : value)}
-                  className="flex size-11 items-center justify-center rounded-full hover:bg-surface-soft"
-                >
-                  <Star className={cn("size-7", active ? "fill-warning text-warning" : "text-border-strong")} aria-hidden />
-                </button>
-              );
-            })}
-          </div>
-          {errors.rating && (
-            <p role="alert" className="mt-1 text-caption text-error">
-              {errors.rating}
-            </p>
-          )}
-        </fieldset>
+        <RatingField rating={rating} onChange={setRating} error={errors.rating} />
         <TextArea
           label="메모"
           placeholder="다음에 바꿀 점, 느낀 점"
@@ -132,5 +104,39 @@ function CookingLogSheetBody({ recipe, onClose, open, onExited }: { recipe: Reci
         <p className="text-center text-caption text-muted">별점·메모 없이 “요리 완료”만 남길 수도 있어요.</p>
       </form>
     </Modal>
+  );
+}
+
+/** Star picker shared by the meal-less record and the meal record: tapping the chosen star again clears it. */
+export function RatingField({ rating, onChange, error, optional = true }: { rating: number | null; onChange: (rating: number | null) => void; error?: string; optional?: boolean }) {
+  return (
+    <fieldset>
+      <legend className="mb-2 text-label text-ink">
+        별점 {optional && <span className="text-caption text-muted">선택</span>}
+      </legend>
+      <div className="flex" role="radiogroup" aria-label="별점">
+        {Array.from({ length: RATING_MAX - RATING_MIN + 1 }, (_, i) => i + RATING_MIN).map((value) => {
+          const active = rating !== null && value <= rating;
+          return (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={rating === value}
+              aria-label={`${value}점`}
+              onClick={() => onChange(rating === value ? null : value)}
+              className="flex size-11 items-center justify-center rounded-full hover:bg-surface-soft"
+            >
+              <Star className={cn("size-7", active ? "fill-warning text-warning" : "text-border-strong")} aria-hidden />
+            </button>
+          );
+        })}
+      </div>
+      {error && (
+        <p role="alert" className="mt-1 text-caption text-error">
+          {error}
+        </p>
+      )}
+    </fieldset>
   );
 }

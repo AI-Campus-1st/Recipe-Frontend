@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type AnimationEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
+import { useDismissToasts } from "./Toast";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -67,6 +68,7 @@ export function Modal({ open, onClose, title, description, children, footer, bus
   const onExitedRef = useRef(onExited);
   const busyRef = useRef(busy);
   const [rendered, setRendered] = useState(open);
+  const dismissToasts = useDismissToasts();
 
   // Mount as soon as `open` turns on; unmounting waits for the close animation (`finishClose`).
   if (open && !rendered) setRendered(true);
@@ -88,6 +90,8 @@ export function Modal({ open, onClose, title, description, children, footer, bus
 
     modalStack.push(modalId);
     lockBodyScroll();
+    // A stale message ("기록했어요", an old error) must not sit on top of the sheet that just opened.
+    dismissToasts();
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isTopModal(modalId)) return;
@@ -118,7 +122,7 @@ export function Modal({ open, onClose, title, description, children, footer, bus
       unlockBodyScroll();
       previouslyFocused?.focus?.();
     };
-  }, [open, modalId]);
+  }, [open, modalId, dismissToasts]);
 
   // Closing: wait for the slide-down, or unmount right away when no animation applies (reduced motion).
   useEffect(() => {

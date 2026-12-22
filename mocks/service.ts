@@ -1,39 +1,53 @@
 import type {
+  AddMealsRequest,
   ApiErrorBody,
   ApplySubstituteRequest,
   CompleteMealResponse,
   CookingLogCreateRequest,
   CookingLogSummary,
+  ImportRecipeRequest,
+  MealDay,
+  MealEntry,
+  MonthPlan,
   MyCookingLog,
   MySummary,
-  CookingRecipeView,
-  ImportRecipeRequest,
-  MealDetail,
-  MealPlanEntry,
-  MonthSummary,
   Recipe,
   RecipeCreateRequest,
   RecipeLikeResponse,
   RecipeListParams,
   RecipeSortKey,
   RecipeSummary,
-  ScaledIngredient,
-  SetDayMealRequest,
   ShoppingItem,
   ShoppingList,
+  ShoppingRangeQuery,
+  ShoppingSummary,
   SideDishRecommendationResponse,
   SubstituteCandidate,
   SubstituteOptions,
   TodayMealResponse,
-  TodayMeals,
-  ShoppingSummary,
   Unit,
-  WeeklyMealPlan,
+  UpdateMealRequest,
 } from "@/lib/api/contracts";
-import { RATING_MAX, RATING_MIN, RECIPE_CATEGORIES, RECIPE_SORT_KEYS } from "@/lib/api/contracts";
-import { addDays, monthOf, startOfWeek, todayISO, weeksOfMonth } from "@/lib/date";
+import {
+  MEAL_SERVINGS_MAX,
+  MEAL_SERVINGS_MIN,
+  MEALS_PER_DAY_MAX,
+  RATING_MAX,
+  RATING_MIN,
+  RECIPE_CATEGORIES,
+  RECIPE_SORT_KEYS,
+} from "@/lib/api/contracts";
+import { addDays, monthOf, todayISO } from "@/lib/date";
 import { scaleQuantity } from "@/services/scaling";
-import { aggregateShoppingItems, carryOverChecked, normalizeIngredientName, type ShoppingSourceInput } from "@/services/shopping";
+import {
+  aggregateShoppingItems,
+  baseQuantity,
+  checkRecordKey,
+  computeCoverage,
+  dimensionOf,
+  normalizeIngredientName,
+  type ShoppingSourceInput,
+} from "@/services/shopping";
 import { COMMUNITY_ACCOUNT, DEMO_ACCOUNT, ensureIngredient, getDb, linkIngredients, nextId, persist, UNITS, type DbEntry, type DbReaction, type DbRecipe } from "./db";
 import { computeRecipeStats, gradePriors, type RecipeTally } from "./grade";
 import { EXTRACTION_TEMPLATES, REVISED_INGREDIENTS, SUBSTITUTE_RULES, SUPPORTED_HOSTS } from "./fixtures";
@@ -148,18 +162,6 @@ function toRecipe(recipe: DbRecipe, viewerId: string | null, priors = currentPri
     stats: computeRecipeStats(tallyOf(recipe), priors),
     me: viewerId ? { liked: reaction?.liked ?? false, cooked: reaction?.cooked ?? false } : null,
     createdAt: recipe.createdAt,
-  };
-}
-
-function toEntry(entry: DbEntry): MealPlanEntry {
-  return {
-    id: entry.id,
-    date: entry.date,
-    mainRecipe: summary(findRecipe(entry.mainRecipeId), entry.mainRecipeId),
-    sideRecipes: entry.sideRecipeIds.map((id) => summary(findRecipe(id), id)),
-    servings: entry.servings,
-    completedAt: entry.completedAt,
-    cookingLogId: entry.cookingLogId,
   };
 }
 
@@ -458,7 +460,7 @@ export function deleteRecipe(id: string, viewerId: string): void {
   const db = getDb();
   const today = todayISO();
   const inUse = db.entries.some(
-    (entry) => entry.date >= today && (entry.mainRecipeId === recipe.id || entry.sideRecipeIds.includes(recipe.id)),
+    (entry) => entry.date >= today && entry.recipeId === recipe.id,
   );
   if (inUse) {
     throw new MockHttpError(409, { code: "conflict", message: "예정된 식단에 사용 중인 레시피는 삭제할 수 없습니다." });
@@ -633,122 +635,130 @@ export function recommendSideDishes(recipeId: string, limit = 3): SideDishRecomm
   return { recipeId: recipe.id, candidates };
 }
 
-/* ---------- Meal plans (F-04) ---------- */
+/* ---------- Meal plans (API_SPEC.md §4: month calendar, one row per date and recipe) ---------- */
 
-function entriesInWeek(weekStart: string): DbEntry[] {
-  const weekEnd = addDays(weekStart, 6);
-  return getDb()
-    .entries.filter((entry) => entry.date >= weekStart && entry.date <= weekEnd)
-    .sort((a, b) => a.date.localeCompare(b.date));
-}
+const PAST_MESSAGE = "지난 날짜의 식단은 바꿀 수 없어요.";
+const COMPLETED_MESSAGE = "완료한 식단은 바꿀 수 없어요. 완료를 취소한 뒤 바꿔 주세요.";
+const DUPLICATE_MESSAGE = "이미 그 날짜에 있는 레시피예요.";
 
-export function getWeeklyPlan(weekStartInput: string): WeeklyMealPlan {
-  const weekStart = startOfWeek(weekStartInput);
-  const entries = entriesInWeek(weekStart);
+const conflict = (message: string) => new MockHttpError(409, { code: "conflict", message });
+const invalid = (message: string, fieldErrors?: Record<string, string>) =>
+  new MockHttpError(422, { code: "validation_error", message, ...(fieldErrors ? { fieldErrors } : {}) });
+
+const isIsoDate = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+const isServings = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= MEAL_SERVINGS_MIN && value <= MEAL_SERVINGS_MAX;
+const SERVINGS_MESSAGE = `인분은 ${MEAL_SERVINGS_MIN}~${MEAL_SERVINGS_MAX} 사이의 정수여야 합니다.`;
+
+function toEntry(entry: DbEntry): MealEntry {
+  const recipe = findRecipe(entry.recipeId);
   return {
-    weekStart,
-    weekEnd: addDays(weekStart, 6),
-    entries: entries.map(toEntry),
+    id: entry.id,
+    date: entry.date,
+    recipe: {
+      ...summary(recipe, entry.recipeId),
+      grade: recipe ? toRecipe(recipe, DEMO_ACCOUNT.id).stats.grade : null,
+      category: recipe?.category ?? null,
+    },
+    servings: entry.servings,
+    completedAt: entry.completedAt,
+    cookingLogId: entry.cookingLogId,
   };
 }
 
-export function getMonthSummary(month: string): MonthSummary {
-  return {
-    month,
-    weeks: weeksOfMonth(month).map((weekStart) => ({
-      weekStart,
-      weekEnd: addDays(weekStart, 6),
-      hasMeals: entriesInWeek(weekStart).length > 0,
-    })),
-  };
+const byPosition = (a: DbEntry, b: DbEntry) => a.position - b.position;
+
+function entriesOn(date: string): DbEntry[] {
+  return getDb().entries.filter((e) => e.date === date).sort(byPosition);
 }
 
-function removeEntryOn(date: string): void {
+function requireEntry(entryId: string): DbEntry {
+  const entry = getDb().entries.find((e) => e.id === entryId);
+  if (!entry) throw notFound("식단");
+  return entry;
+}
+
+function assertEditable(entry: DbEntry): void {
+  if (entry.date < todayISO()) throw conflict(PAST_MESSAGE);
+  if (entry.completedAt) throw conflict(COMPLETED_MESSAGE);
+}
+
+/** `GET /meal-plans/months/{month}`: only the dates with meals, ascending. */
+export function getMonthPlan(month: string): MonthPlan {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw invalid("월 형식이 올바르지 않습니다.", { month: "YYYY-MM 형식이어야 합니다." });
+  const dates = [...new Set(getDb().entries.filter((e) => e.date.startsWith(`${month}-`)).map((e) => e.date))].sort();
+  return { month, days: dates.map((date) => ({ date, meals: entriesOn(date).map(toEntry) })) };
+}
+
+/** `POST /meal-plans/days/{date}/meals`: all or nothing. */
+export function addMeals(date: string, request: Partial<AddMealsRequest>): MealDay {
+  if (!isIsoDate(date)) throw invalid("날짜 형식이 올바르지 않습니다.", { date: "YYYY-MM-DD 형식이어야 합니다." });
+  const meals = request.meals;
+  if (!Array.isArray(meals) || meals.length < 1 || meals.length > MEALS_PER_DAY_MAX) {
+    throw invalid(`레시피는 1~${MEALS_PER_DAY_MAX}개를 보내 주세요.`, { meals: `레시피는 1~${MEALS_PER_DAY_MAX}개여야 합니다.` });
+  }
+  // The real API reports a bad servings value on `servings` (checked against Recipe-Backend PR #29), not on `meals`.
+  if (meals.some((meal) => !isServings(meal?.servings))) throw invalid(SERVINGS_MESSAGE, { servings: SERVINGS_MESSAGE });
+  if (date < todayISO()) throw conflict(PAST_MESSAGE);
+  const ids = meals.map((meal) => meal.recipeId);
+  if (new Set(ids).size !== ids.length) throw invalid("같은 레시피를 한 번에 두 번 담을 수 없습니다.", { meals: "같은 레시피가 중복됐습니다." });
+  if (ids.some((id) => !isPlannable(findRecipe(id)))) {
+    throw invalid("저장된 내 레시피만 담을 수 있습니다.", { meals: "저장된 내 레시피만 담을 수 있습니다." });
+  }
+  const existing = entriesOn(date);
+  if (existing.some((entry) => ids.includes(entry.recipeId))) throw conflict(DUPLICATE_MESSAGE);
+  if (existing.length + meals.length > MEALS_PER_DAY_MAX) {
+    throw invalid(`하루에는 레시피를 ${MEALS_PER_DAY_MAX}개까지 담을 수 있습니다.`, { meals: `하루 최대 ${MEALS_PER_DAY_MAX}개입니다.` });
+  }
   const db = getDb();
-  const existing = db.entries.find((entry) => entry.date === date);
-  if (!existing) return;
-  db.entries = db.entries.filter((entry) => entry.id !== existing.id);
-  db.substitutions = db.substitutions.filter((s) => s.entryId !== existing.id);
+  let position = existing.reduce((max, entry) => Math.max(max, entry.position), -1);
+  for (const meal of meals) {
+    position += 1;
+    db.entries.push({ id: nextId("m"), date, recipeId: meal.recipeId, servings: meal.servings, position, completedAt: null, cookingLogId: null });
+  }
+  persist();
+  return { date, meals: entriesOn(date).map(toEntry) };
 }
 
-/* ---------- MEAL-001: manual day meal, clear, completion undo ---------- */
-
-const PAST_DATE_MESSAGE = "지난 날짜의 식단은 변경할 수 없습니다.";
-const COMPLETED_MESSAGE = "완료된 식단입니다. 완료를 취소한 뒤 수정하거나 삭제해 주세요.";
-const RECIPE_UNAVAILABLE_MESSAGE = "저장된 레시피만 선택할 수 있습니다.";
-
-function assertNotPast(date: string): void {
-  if (date < todayISO()) throw new MockHttpError(409, { code: "conflict", message: PAST_DATE_MESSAGE });
-}
-
-function assertISODate(date: string): void {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    throw new MockHttpError(422, { code: "validation_error", message: "날짜 형식이 올바르지 않습니다." });
+/** `PATCH /meal-plans/entries/{id}`: servings and/or a new date; the entry keeps its id, so checks, substitutes and logs follow. */
+export function updateMeal(entryId: string, request: Partial<UpdateMealRequest>): MealEntry {
+  const entry = requireEntry(entryId);
+  const { servings, date } = request;
+  if (servings === undefined && date === undefined) throw invalid("인분이나 날짜 중 하나는 보내 주세요.");
+  if (servings !== undefined && !isServings(servings)) throw invalid(SERVINGS_MESSAGE, { servings: SERVINGS_MESSAGE });
+  if (date !== undefined && !isIsoDate(date)) throw invalid("날짜 형식이 올바르지 않습니다.", { date: "YYYY-MM-DD 형식이어야 합니다." });
+  assertEditable(entry);
+  const moving = date !== undefined && date !== entry.date;
+  if (moving) {
+    if (date < todayISO()) throw invalid("지난 날짜로는 옮길 수 없습니다.", { date: "오늘 이후 날짜를 골라 주세요." });
+    const target = entriesOn(date);
+    if (target.some((other) => other.recipeId === entry.recipeId)) throw conflict(DUPLICATE_MESSAGE);
+    if (target.length >= MEALS_PER_DAY_MAX) {
+      throw invalid(`그 날짜에는 레시피를 ${MEALS_PER_DAY_MAX}개까지 담을 수 있습니다.`, { date: `하루 최대 ${MEALS_PER_DAY_MAX}개입니다.` });
+    }
+    entry.date = date;
+    entry.position = target.reduce((max, other) => Math.max(max, other.position), -1) + 1;
   }
-}
-
-function invalidRecipe(field: "mainRecipeId" | "sideRecipeIds", message = RECIPE_UNAVAILABLE_MESSAGE): MockHttpError {
-  return new MockHttpError(422, { code: "validation_error", message, fieldErrors: { [field]: message } });
-}
-
-/** Creates or replaces one date's meal with exactly the requested recipes; any category is allowed. */
-export function setDayMeal(date: string, request: Partial<SetDayMealRequest>): MealPlanEntry {
-  assertISODate(date);
-  const { mainRecipeId, sideRecipeIds, servings } = request;
-  if (typeof servings !== "number" || !Number.isInteger(servings) || servings < 1 || servings > 20) {
-    throw new MockHttpError(422, { code: "validation_error", message: "인분은 1~20 사이의 정수여야 합니다.", fieldErrors: { servings: "인분은 1~20 사이의 정수여야 합니다." } });
-  }
-  if (!Array.isArray(sideRecipeIds)) {
-    throw new MockHttpError(422, { code: "validation_error", message: "곁들임 목록이 필요합니다.", fieldErrors: { sideRecipeIds: "곁들임 목록이 필요합니다." } });
-  }
-  assertNotPast(date);
-  const sideIds = [...new Set(sideRecipeIds.map(String))];
-  if (typeof mainRecipeId !== "string" || !isPlannable(findRecipe(mainRecipeId))) throw invalidRecipe("mainRecipeId");
-  if (sideIds.includes(mainRecipeId)) throw invalidRecipe("sideRecipeIds", "주 레시피를 곁들임으로 함께 선택할 수 없습니다.");
-  if (sideIds.some((id) => !isPlannable(findRecipe(id)))) throw invalidRecipe("sideRecipeIds");
-  const weekStart = startOfWeek(date);
-  const db = getDb();
-  const existing = db.entries.find((entry) => entry.date === date);
-  if (existing?.completedAt) throw new MockHttpError(409, { code: "conflict", message: COMPLETED_MESSAGE });
-  const entry: DbEntry = {
-    id: existing?.id ?? nextId("m"),
-    date,
-    mainRecipeId,
-    sideRecipeIds: sideIds,
-    servings,
-    completedAt: null,
-    cookingLogId: null,
-  };
-  if (existing) {
-    db.substitutions = db.substitutions.filter((s) => s.entryId !== existing.id);
-    db.entries = db.entries.map((e) => (e.id === existing.id ? entry : e));
-  } else {
-    db.entries.push(entry);
-  }
-  syncChecked(weekStart);
+  if (servings !== undefined) entry.servings = servings;
   persist();
   return toEntry(entry);
 }
 
-/** Idempotent: a date without a meal is fine. Past dates are rejected whether or not they have a meal. */
-export function clearDayMeal(date: string): void {
-  assertISODate(date);
-  assertNotPast(date);
-  const weekStart = startOfWeek(date);
-  const existing = getDb().entries.find((entry) => entry.date === date);
-  if (!existing) return;
-  if (existing.completedAt) throw new MockHttpError(409, { code: "conflict", message: COMPLETED_MESSAGE });
-  removeEntryOn(date);
-  syncChecked(weekStart);
+/** `DELETE /meal-plans/entries/{id}`: the entry's substitutes and shopping checks go with it. */
+export function removeMeal(entryId: string): void {
+  const entry = requireEntry(entryId);
+  assertEditable(entry);
+  const db = getDb();
+  db.entries = db.entries.filter((e) => e.id !== entry.id);
+  db.substitutions = db.substitutions.filter((s) => s.entryId !== entry.id);
+  db.checks = db.checks.filter((c) => c.entryId !== entry.id);
   persist();
 }
 
-/** Idempotent. Deletes the meal's current cooking logs (ratings and memos too). */
-export function uncompleteMeal(entryId: string): MealPlanEntry {
+/** `DELETE /meal-plans/entries/{id}/complete`: idempotent; deletes the entry's current log (rating and memo too). Past days: 409. */
+export function uncompleteMeal(entryId: string): MealEntry {
   const db = getDb();
-  const entry = db.entries.find((e) => e.id === entryId);
-  if (!entry) throw notFound("식단");
-  assertNotPast(entry.date);
+  const entry = requireEntry(entryId);
+  if (entry.date < todayISO()) throw conflict(PAST_MESSAGE);
   if (entry.completedAt) {
     const completedAt = entry.completedAt;
     db.logs = db.logs.filter((log) => !(log.entryId === entry.id && log.completedAt === completedAt));
@@ -759,120 +769,37 @@ export function uncompleteMeal(entryId: string): MealPlanEntry {
   return toEntry(entry);
 }
 
-/* ---------- Cooking (F-08, F-09) ---------- */
-
-function cookingView(entry: DbEntry, recipeId: string): CookingRecipeView {
-  const recipe = findRecipe(recipeId);
-  const subs = getDb().substitutions.filter((s) => s.entryId === entry.id && s.recipeId === recipeId);
-  const ingredients: ScaledIngredient[] = (recipe?.ingredients ?? []).map((ingredient) => {
-    const sub = subs.find((s) => s.ingredientId === ingredient.id);
-    const baseServings = recipe?.baseServings ?? null;
-    return {
-      id: ingredient.id,
-      name: sub ? sub.name : ingredient.name,
-      quantity: scaleQuantity(sub ? sub.baseQuantity : ingredient.quantity, baseServings, entry.servings),
-      unit: sub ? sub.unit : ingredient.unit,
-      substitutedFrom: sub ? ingredient.name : null,
-    };
-  });
-  return {
-    recipe: summary(recipe, recipeId),
-    baseServings: recipe?.baseServings ?? null,
-    steps: recipe?.steps ?? [],
-    ingredients,
-    substituteNotes: subs.filter((s) => s.cookingNote).map((s) => `${s.originalName} → ${s.name}: ${s.cookingNote}`),
-    previousLogs: logsForRecipe(recipeId, DEMO_ACCOUNT.id),
-    sourceUrl: recipe?.sourceUrl ?? null,
-    cookingLogId: currentLogId(entry, recipeId),
-  };
-}
-
-export function getMealDetail(entryId: string): MealDetail {
-  const entry = getDb().entries.find((e) => e.id === entryId);
-  if (!entry) throw notFound("식단");
-  return {
-    entry: toEntry(entry),
-    main: cookingView(entry, entry.mainRecipeId),
-    sides: entry.sideRecipeIds.map((id) => cookingView(entry, id)),
-  };
-}
-
-export function getTodayMeal(): TodayMealResponse {
-  const db = getDb();
-  const date = todayISO();
-  const entry = db.entries.find((e) => e.date === date);
-  return {
-    date,
-    meal: entry ? getMealDetail(entry.id) : null,
-    hasSavedRecipes: db.recipes.some(isPlannable),
-  };
-}
-
-/**
- * `GET /meals/today` (calendar model): one item per recipe of today's meal. The mock still stores main + sides per entry,
- * so each recipe becomes an item; an item is done once it has a cooking record for today (meal completion or a plain record).
- */
-export function getTodayMeals(): TodayMeals {
-  const db = getDb();
-  const date = todayISO();
-  const entry = db.entries.find((e) => e.date === date);
-  const items = (entry ? [entry.mainRecipeId, ...entry.sideRecipeIds] : []).flatMap((recipeId) => {
-    const recipe = findRecipe(recipeId);
-    if (!entry || !recipe || recipe.isDelete) return [];
-    const log = db.logs.find((l) => l.recipeId === recipeId && l.mealDate === date && (l.userId ?? DEMO_ACCOUNT.id) === DEMO_ACCOUNT.id);
-    return [
-      {
-        id: `${entry.id}:${recipeId}`,
-        recipe: summary(recipe, recipeId),
-        category: recipe.category,
-        servings: entry.servings,
-        completedAt: log?.completedAt ?? entry.completedAt,
-      },
-    ];
-  });
-  return { date, items };
-}
-
-/** `GET /shopping-lists/summary`: the mock counts what is still to buy this week (the real range follows the backend). */
-export function getShoppingSummary(): ShoppingSummary {
-  return { neededCount: getShoppingList(todayISO()).neededCount };
-}
-
-/** Current completion log of a recipe in this meal; logs from before an undo keep an older completedAt. */
-function currentLogId(entry: DbEntry, recipeId: string): string | null {
+/** Current completion log of an entry; logs from before an undo keep an older completedAt. */
+function currentLogId(entry: DbEntry): string | null {
   if (!entry.completedAt) return null;
-  const log = getDb().logs.find((l) => l.entryId === entry.id && l.recipeId === recipeId && l.completedAt === entry.completedAt);
-  return log?.id ?? null;
+  return getDb().logs.find((l) => l.entryId === entry.id && l.completedAt === entry.completedAt)?.id ?? null;
 }
 
 /**
- * Completion is per meal, but one log is created per recipe (main + sides) so each can be reviewed.
- * Idempotent: repeated requests keep the first completion and never create a second log.
+ * `POST /meal-plans/entries/{id}/complete`: completing = recording, per entry. Idempotent: a second call returns the first
+ * completion and never creates a second log. Past days can be completed late; the account's cook mark is set once.
  */
 export function completeMeal(entryId: string): CompleteMealResponse {
   const db = getDb();
-  const entry = db.entries.find((e) => e.id === entryId);
-  if (!entry) throw notFound("식단");
-  const recipeIds = [entry.mainRecipeId, ...entry.sideRecipeIds];
+  const entry = requireEntry(entryId);
   if (!entry.completedAt) {
     const completedAt = new Date().toISOString();
-    for (const recipeId of recipeIds) {
-      db.logs.push({ id: nextId("log"), entryId, recipeId, mealDate: entry.date, completedAt, rating: null, memo: null });
-    }
+    db.logs.push({ id: nextId("log"), entryId, recipeId: entry.recipeId, mealDate: entry.date, completedAt, rating: null, memo: null });
     entry.completedAt = completedAt;
-    entry.cookingLogId = currentLogId(entry, entry.mainRecipeId);
+    entry.cookingLogId = currentLogId(entry);
+    reactionFor(entry.recipeId, DEMO_ACCOUNT.id).cooked = true;
     persist();
   }
-  return {
-    entry: toEntry(entry),
-    cookingLogs: recipeIds.flatMap((recipeId) => {
-      const cookingLogId = currentLogId(entry, recipeId);
-      return cookingLogId ? [{ recipeId, cookingLogId }] : [];
-    }),
-  };
+  return { entry: toEntry(entry) };
 }
 
-/** Rating is required (integer 1–5); memo is optional. */
+/** `GET /meals/today` */
+export function getTodayMeals(): TodayMealResponse {
+  const date = todayISO();
+  return { date, meals: entriesOn(date).map(toEntry), hasSavedRecipes: getDb().recipes.some(isPlannable) };
+}
+
+/** `PUT /cooking-logs/{id}/review`: rating is required (integer 1–5); memo is optional. */
 export function reviewCookingLog(logId: string, rating: number | null | undefined, memo: string | null | undefined): CookingLogSummary {
   const log = getDb().logs.find((l) => l.id === logId);
   if (!log) throw notFound("요리 기록");
@@ -889,95 +816,158 @@ export function reviewCookingLog(logId: string, rating: number | null | undefine
   return { id: log.id, mealDate: log.mealDate, completedAt: log.completedAt, rating: log.rating, memo: log.memo };
 }
 
-/* ---------- Shopping list (F-05, F-06) ---------- */
+/* ---------- Shopping list (API_SPEC.md §6: date range, check coverage) ---------- */
 
-function shoppingInputs(weekStart: string): ShoppingSourceInput[] {
+interface Range {
+  from: string;
+  to: string;
+}
+
+/** Range rules of §6: `from` defaults to today, `to` to from+6, `to=next-meal` ends at the nearest uncompleted meal day; at most 62 days. */
+function resolveRange({ from, to }: ShoppingRangeQuery = {}): Range {
+  if (from !== undefined && !isIsoDate(from)) throw invalid("날짜 형식이 올바르지 않습니다.", { from: "YYYY-MM-DD 형식이어야 합니다." });
+  const start = from ?? todayISO();
+  let end: string;
+  if (to === "next-meal") {
+    end =
+      getDb()
+        .entries.filter((e) => !e.completedAt && e.date >= start)
+        .map((e) => e.date)
+        .sort()[0] ?? start;
+  } else if (to === undefined) {
+    end = addDays(start, 6);
+  } else if (!isIsoDate(to)) {
+    throw invalid("날짜 형식이 올바르지 않습니다.", { to: "YYYY-MM-DD 형식이어야 합니다." });
+  } else {
+    end = to;
+  }
+  if (end < start) throw invalid("끝 날짜가 시작 날짜보다 빠릅니다.", { to: "시작 날짜 이후여야 합니다." });
+  if (addDays(start, 61) < end) throw invalid("범위는 최대 62일입니다.", { to: "범위는 최대 62일입니다." });
+  return { from: start, to: end };
+}
+
+/** Uncompleted meals in the range, in date and day order. */
+function mealsInRange({ from, to }: Range): DbEntry[] {
+  return getDb()
+    .entries.filter((e) => !e.completedAt && e.date >= from && e.date <= to)
+    .sort((a, b) => a.date.localeCompare(b.date) || byPosition(a, b));
+}
+
+function shoppingInputs(range: Range): ShoppingSourceInput[] {
   const db = getDb();
   const inputs: ShoppingSourceInput[] = [];
-  for (const entry of entriesInWeek(weekStart)) {
-    for (const recipeId of [entry.mainRecipeId, ...entry.sideRecipeIds]) {
-      const recipe = findRecipe(recipeId);
-      if (!recipe) continue;
-      for (const ingredient of recipe.ingredients) {
-        const sub = db.substitutions.find((s) => s.entryId === entry.id && s.recipeId === recipeId && s.ingredientId === ingredient.id);
-        inputs.push({
-          targetIngredientId: sub ? sub.substituteIngredientId : ingredient.ingredientId,
-          targetName: sub ? sub.name : ingredient.name,
-          entryId: entry.id,
-          date: entry.date,
-          recipeId,
-          recipeTitle: recipe.title,
-          originalName: ingredient.name,
-          quantity: scaleQuantity(sub ? sub.baseQuantity : ingredient.quantity, recipe.baseServings, entry.servings),
-          unit: sub ? sub.unit : ingredient.unit,
-        });
-      }
+  for (const entry of mealsInRange(range)) {
+    const recipe = findRecipe(entry.recipeId);
+    if (!recipe) continue;
+    for (const ingredient of recipe.ingredients) {
+      const sub = db.substitutions.find((s) => s.entryId === entry.id && s.ingredientId === ingredient.id);
+      inputs.push({
+        targetIngredientId: sub ? sub.substituteIngredientId : ingredient.ingredientId,
+        targetName: sub ? sub.name : ingredient.name,
+        entryId: entry.id,
+        date: entry.date,
+        recipeId: entry.recipeId,
+        recipeTitle: recipe.title,
+        originalName: ingredient.name,
+        quantity: scaleQuantity(sub ? sub.baseQuantity : ingredient.quantity, recipe.baseServings, entry.servings),
+        unit: sub ? sub.unit : ingredient.unit,
+      });
     }
   }
   return inputs;
 }
 
-function isSubstituted(entryId: string, recipeId: string, originalName: string): boolean {
-  return getDb().substitutions.some((s) => s.entryId === entryId && s.recipeId === recipeId && s.originalName === originalName);
+function isSubstituted(entryId: string, originalName: string): boolean {
+  return getDb().substitutions.some((s) => s.entryId === entryId && s.originalName === originalName);
 }
 
-/** Drop checked state of items that are no longer needed (new items start unchecked). */
-function syncChecked(weekStart: string): void {
-  const db = getDb();
-  const ids = aggregateShoppingItems(shoppingInputs(weekStart)).map((item) => `${weekStart}:${item.id}`);
-  const weekChecked = new Set(db.checked.filter((key) => key.startsWith(`${weekStart}:`)));
-  const kept = carryOverChecked(weekChecked, ids);
-  db.checked = [...db.checked.filter((key) => !key.startsWith(`${weekStart}:`)), ...kept];
+function checkRecords(): Map<string, number> {
+  return new Map(getDb().checks.map((c) => [checkRecordKey(c.entryId, c.itemId, c.dimension), c.quantity]));
 }
 
-export function getShoppingList(weekStartInput: string): ShoppingList {
-  const weekStart = startOfWeek(weekStartInput);
-  const db = getDb();
-  const checked = new Set(db.checked);
-  const items: ShoppingItem[] = aggregateShoppingItems(shoppingInputs(weekStart)).map((item) => ({
-    id: item.id,
-    name: item.name,
-    amounts: item.amounts,
-    checked: checked.has(`${weekStart}:${item.id}`),
-    sources: item.sources,
-    substituteFor: item.sources
-      .filter((s) => isSubstituted(s.entryId, s.recipeId, s.originalName))
-      .map(({ entryId, date, recipeId, recipeTitle, originalName }) => ({ entryId, date, recipeId, recipeTitle, originalName })),
-    hasSubstituteCandidates: item.sources.some(
-      (s) => !isSubstituted(s.entryId, s.recipeId, s.originalName) && !!SUBSTITUTE_RULES[normalizeIngredientName(s.originalName)],
-    ),
-  }));
+function buildShoppingList(range: Range): ShoppingList {
+  const records = checkRecords();
+  const meals = mealsInRange(range);
+  const items: ShoppingItem[] = aggregateShoppingItems(shoppingInputs(range)).map((item) => {
+    const coverage = computeCoverage(item.sources, records, item.id, item.amounts);
+    return {
+      id: item.id,
+      name: item.name,
+      status: coverage.status,
+      checked: coverage.status === "checked",
+      amounts: item.amounts,
+      covered: coverage.covered,
+      shortfall: coverage.shortfall,
+      returnedSources: coverage.returnedSources,
+      sources: item.sources,
+      substituteFor: item.sources
+        .filter((s) => isSubstituted(s.entryId, s.originalName) && item.name !== s.originalName)
+        .map(({ entryId, date, recipeId, recipeTitle, originalName }) => ({ entryId, date, recipeId, recipeTitle, originalName })),
+      hasSubstituteCandidates: item.sources.some(
+        (s) => !isSubstituted(s.entryId, s.originalName) && !!SUBSTITUTE_RULES[normalizeIngredientName(s.originalName)],
+      ),
+    };
+  });
   return {
-    weekStart,
-    weekEnd: addDays(weekStart, 6),
-    hasConfirmedMeals: entriesInWeek(weekStart).length > 0,
+    ...range,
+    mealCount: meals.length,
+    meals: meals.map((entry) => ({
+      entryId: entry.id,
+      date: entry.date,
+      recipeId: entry.recipeId,
+      recipeTitle: findRecipe(entry.recipeId)?.title ?? null,
+      servings: entry.servings,
+    })),
     items,
-    neededCount: items.filter((item) => !item.checked).length,
+    neededCount: items.filter((item) => item.status !== "checked").length,
+    checkedCount: items.filter((item) => item.status === "checked").length,
+    returnedCount: items.filter((item) => item.status === "returned").length,
   };
 }
 
-export function setItemChecked(weekStartInput: string, itemId: string, value: boolean): ShoppingList {
-  const weekStart = startOfWeek(weekStartInput);
-  const list = getShoppingList(weekStart);
-  if (!list.items.some((item) => item.id === itemId)) throw notFound("장보기 항목");
+export function getShoppingList(query?: ShoppingRangeQuery): ShoppingList {
+  return buildShoppingList(resolveRange(query));
+}
+
+/** `GET /shopping-lists/summary`: same numbers as the list, for the badges. */
+export function getShoppingSummary(query?: ShoppingRangeQuery): ShoppingSummary {
+  const list = buildShoppingList(resolveRange(query));
+  return { from: list.from, to: list.to, neededCount: list.neededCount, mealCount: list.mealCount };
+}
+
+/**
+ * `PATCH /shopping-lists/items/{id}`: `true` records what each meal of the item needs right now (a larger earlier record stays);
+ * `false` deletes the records of the meals in the range only.
+ */
+export function setItemChecked(query: ShoppingRangeQuery | undefined, itemId: string, value: boolean): ShoppingList {
+  const range = resolveRange(query);
+  const item = buildShoppingList(range).items.find((i) => i.id === itemId);
+  if (!item) throw notFound("장보기 항목");
   const db = getDb();
-  const key = `${weekStart}:${itemId}`;
-  db.checked = db.checked.filter((k) => k !== key);
-  if (value) db.checked.push(key);
+  for (const source of item.sources) {
+    const dimension = dimensionOf(source.quantity, source.unit);
+    const existing = db.checks.find((c) => c.entryId === source.entryId && c.itemId === itemId && c.dimension === dimension);
+    if (value) {
+      const need = source.quantity === null ? 0 : baseQuantity(source.quantity, source.unit);
+      if (existing) existing.quantity = Math.max(existing.quantity, need);
+      else db.checks.push({ entryId: source.entryId, itemId, dimension, quantity: need });
+    } else if (existing) {
+      db.checks = db.checks.filter((c) => c !== existing);
+    }
+  }
   persist();
-  return getShoppingList(weekStart);
+  return buildShoppingList(range);
 }
 
 function candidateId(name: string, index: number): string {
   return `${normalizeIngredientName(name)}-${index}`;
 }
 
-export function getSubstituteOptions(weekStartInput: string, itemId: string): SubstituteOptions {
-  const weekStart = startOfWeek(weekStartInput);
-  const item = aggregateShoppingItems(shoppingInputs(weekStart)).find((i) => i.id === itemId);
+export function getSubstituteOptions(query: ShoppingRangeQuery | undefined, itemId: string): SubstituteOptions {
+  const item = aggregateShoppingItems(shoppingInputs(resolveRange(query))).find((i) => i.id === itemId);
   if (!item) throw notFound("장보기 항목");
   const targets = item.sources
-    .filter((source) => !isSubstituted(source.entryId, source.recipeId, source.originalName))
+    .filter((source) => !isSubstituted(source.entryId, source.originalName))
     .map((source) => {
       const rules = SUBSTITUTE_RULES[normalizeIngredientName(source.originalName)] ?? [];
       const candidates: SubstituteCandidate[] = rules.slice(0, 2).map((rule, index) => ({
@@ -1004,13 +994,22 @@ export function getSubstituteOptions(weekStartInput: string, itemId: string): Su
   return { itemId: item.id, itemName: item.name, targets };
 }
 
-/** Applies a substitute to one recipe of one meal only, then recalculates the list atomically. */
-export function applySubstitute(weekStartInput: string, itemId: string, request: ApplySubstituteRequest): ShoppingList {
-  const weekStart = startOfWeek(weekStartInput);
-  const options = getSubstituteOptions(weekStart, itemId);
-  const target = options.targets.find((t) => t.entryId === request.entryId && t.recipeId === request.recipeId);
-  const candidate = target?.candidates.find((c) => c.id === request.candidateId);
-  if (!target || !candidate) throw notFound("대체 후보");
+/** Applies a substitute to one meal's ingredient only; that meal's record of the original ingredient is deleted, the substitute starts unchecked. */
+export function applySubstitute(query: ShoppingRangeQuery | undefined, itemId: string, request: ApplySubstituteRequest): ShoppingList {
+  const range = resolveRange(query);
+  const item = aggregateShoppingItems(shoppingInputs(range)).find((i) => i.id === itemId);
+  if (!item) throw notFound("장보기 항목");
+  const entry = getDb().entries.find((e) => e.id === request.entryId);
+  const source = item.sources.find((s) => s.entryId === request.entryId);
+  if (!source) {
+    if (entry?.completedAt) throw conflict("완료된 식단에는 대체를 적용할 수 없어요.");
+    throw notFound("식단 항목");
+  }
+  if (request.recipeId !== undefined && request.recipeId !== source.recipeId) throw notFound("식단 항목");
+  if (isSubstituted(source.entryId, source.originalName)) throw conflict("이미 대체가 적용된 재료입니다.");
+  const options = getSubstituteOptions(query, itemId);
+  const candidate = options.targets.find((t) => t.entryId === request.entryId)?.candidates.find((c) => c.id === request.candidateId);
+  if (!candidate) throw notFound("대체 후보");
   if (candidate.uncertain && !request.confirmedUncertain) {
     throw new MockHttpError(422, {
       code: "validation_error",
@@ -1019,12 +1018,12 @@ export function applySubstitute(weekStartInput: string, itemId: string, request:
     });
   }
   const db = getDb();
-  const recipe = findRecipe(target.recipeId);
-  const ingredient = recipe?.ingredients.find((i) => i.name === target.originalName);
+  const recipe = findRecipe(source.recipeId);
+  const ingredient = recipe?.ingredients.find((i) => i.name === source.originalName);
   if (!recipe || !ingredient) throw notFound("레시피 재료");
   const rule = (SUBSTITUTE_RULES[normalizeIngredientName(ingredient.name)] ?? []).find((r) => r.name === candidate.name);
   db.substitutions.push({
-    entryId: target.entryId,
+    entryId: source.entryId,
     recipeId: recipe.id,
     ingredientId: ingredient.id,
     substituteIngredientId: ensureIngredient(db, candidate.name),
@@ -1034,9 +1033,9 @@ export function applySubstitute(weekStartInput: string, itemId: string, request:
     unit: rule?.unit ?? ingredient.unit,
     cookingNote: candidate.cookingChange,
   });
-  syncChecked(weekStart);
+  db.checks = db.checks.filter((c) => !(c.entryId === source.entryId && c.itemId === itemId));
   persist();
-  return getShoppingList(weekStart);
+  return buildShoppingList(range);
 }
 
 export function currentMonth(): string {

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { HomeScreen } from "@/features/home/HomeScreen";
-import { createSeed, DEMO_ACCOUNT, resetDb } from "@/mocks/db";
+import { createSeed, DEMO_ACCOUNT, getDb, resetDb } from "@/mocks/db";
 import { createCookingLog } from "@/mocks/service";
 import { todayISO } from "@/lib/date";
 import { routerMock } from "../router-mock";
@@ -29,9 +29,14 @@ describe("HomeScreen (UI-003, UI-008 H2)", () => {
 
     await user.click(within(rows[0]).getByRole("button", { name: /기록하기$/ }));
     const sheet = await screen.findByRole("dialog", { name: "요리 기록 남기기" });
-    await user.click(within(sheet).getByRole("button", { name: "기록 저장" }));
+    await user.click(within(sheet).getByRole("radio", { name: "4점" }));
+    await user.click(within(sheet).getByRole("button", { name: "기록하기" }));
     await waitFor(() => expect(within(meals).getAllByText("완료").length).toBe(1));
     expect(within(meals).getAllByRole("button", { name: /기록하기$/ })).toHaveLength(rows.length - 1);
+    // Completing the meal and rating it is one cooking log, not two.
+    const logs = getDb().logs.filter((log) => log.mealDate === todayISO());
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({ rating: 4, entryId: expect.any(String) });
   });
 
   it("shows the latest cooking log when there is no meal today, plus the link card to the AI register screen", async () => {

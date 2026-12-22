@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import type { RecipeSummary } from "@/lib/api/contracts";
+import type { MealEntry } from "@/lib/api/contracts";
 import { AUTH_ROUTES } from "@/lib/auth/constants";
 import { authHref } from "@/services/auth";
 import { useAuth } from "@/features/auth/hooks";
 import { useTodayMeals } from "@/features/meal-plans/hooks";
-import { CookingLogSheet } from "@/features/recipes/CookingLogSheet";
+import { MealRecordSheet } from "@/features/meal-plans/MealRecordSheet";
 import { useLatestCookingLog, useRecipes } from "@/features/recipes/hooks";
 import { useShoppingSummary } from "@/features/shopping/hooks";
 import { HomeHeader } from "./HomeHeader";
@@ -27,9 +27,9 @@ export function HomeScreen() {
   const ranking = useRecipes({ sort: "cooks", limit: RANKING_COUNT });
   const today = useTodayMeals({ enabled: isAuthenticated });
   const summary = useShoppingSummary({ enabled: isAuthenticated });
-  const [recordTarget, setRecordTarget] = useState<RecipeSummary | null>(null);
+  const [recordTarget, setRecordTarget] = useState<string | null>(null);
 
-  const meals = isAuthenticated && today.data && today.data.items.length > 0 ? today.data : null;
+  const meals = isAuthenticated && today.data && today.data.meals.length > 0 ? today.data : null;
   // While today's meal or the latest log loads, a signed-in user sees nothing in the lead slot (no flash of guest or no-log copy).
   const leadPending = isAuthenticated && (today.isPending || (!meals && latest.isPending));
 
@@ -44,7 +44,7 @@ export function HomeScreen() {
           <div className="h-32 animate-pulse rounded-md bg-surface-strong motion-reduce:animate-none" />
         </div>
       ) : meals ? (
-        <TodayMealsLead today={meals} onRecord={setRecordTarget} />
+        <TodayMealsLead today={meals} onRecord={(meal: MealEntry) => setRecordTarget(meal.id)} />
       ) : latest.data ? (
         <LatestLogLead log={latest.data} />
       ) : (
@@ -62,7 +62,7 @@ export function HomeScreen() {
       <Section title="인기 랭킹" moreHref="/explore?sort=cooks">
         <RankingList recipes={ranking.data} loading={ranking.isPending} error={ranking.isError} onRetry={() => ranking.refetch()} />
       </Section>
-      <CookingLogSheet recipe={recordTarget} onClose={() => setRecordTarget(null)} />
+      <MealRecordSheet entry={today.data?.meals.find((meal) => meal.id === recordTarget) ?? null} onClose={() => setRecordTarget(null)} />
     </>
   );
 }
