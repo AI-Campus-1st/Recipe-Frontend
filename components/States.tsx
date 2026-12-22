@@ -14,8 +14,8 @@ interface EmptyStateProps {
 
 export function EmptyState({ title, description, action, className }: EmptyStateProps) {
   return (
-    <div className={cn("flex flex-col items-center rounded-md border border-dashed border-border-strong bg-canvas px-5 py-8 text-center", className)}>
-      <Inbox className="mb-3 size-8 text-border-strong" aria-hidden />
+    <div className={cn("flex flex-col items-center rounded-lg border border-hairline bg-surface px-5 py-8 text-center", className)}>
+      <Inbox className="mb-3 size-8 text-muted" aria-hidden />
       <p className="text-body-lg font-semibold text-ink">{title}</p>
       {description && <div className="mt-1 text-body-md text-body">{description}</div>}
       {action && <div className="mt-4 flex w-full flex-col gap-2">{action}</div>}
@@ -26,7 +26,7 @@ export function EmptyState({ title, description, action, className }: EmptyState
 export function LoadingState({ label = "불러오는 중" }: { label?: string }) {
   return (
     <div role="status" className="flex flex-col items-center justify-center gap-2 py-12 text-body-md text-muted">
-      <Loader2 className="size-6 animate-spin text-secondary" aria-hidden />
+      <Loader2 className="size-5 animate-spin text-secondary" aria-hidden />
       {label}
     </div>
   );
@@ -40,7 +40,7 @@ interface ErrorStateProps {
 
 export function ErrorState({ message, onRetry, retrying }: ErrorStateProps) {
   return (
-    <div role="alert" className="flex flex-col items-center rounded-md border border-error/30 bg-canvas px-5 py-8 text-center">
+    <div role="alert" className="flex flex-col items-center rounded-lg bg-error-soft px-5 py-8 text-center">
       <AlertCircle className="mb-3 size-8 text-error" aria-hidden />
       <p className="text-body-md text-ink">{message}</p>
       {onRetry && (
@@ -57,7 +57,7 @@ export function BottomActionBar({ children }: { children: ReactNode }) {
   return (
     <>
       <div aria-hidden className="h-20" />
-      <div className="fixed inset-x-0 bottom-[calc(var(--app-bottom-nav-height)+env(safe-area-inset-bottom))] z-30 mx-auto w-full max-w-[var(--app-max-width)] border-t border-hairline bg-canvas px-5 py-3">
+      <div className="fixed inset-x-0 bottom-[calc(var(--app-bottom-nav-height)+env(safe-area-inset-bottom))] z-30 mx-auto w-full max-w-[var(--app-max-width)] border-t border-hairline bg-surface px-5 py-3">
         {children}
       </div>
     </>

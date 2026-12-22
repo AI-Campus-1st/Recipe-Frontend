@@ -15,7 +15,7 @@ interface FieldProps {
 
 function FieldLabel({ id, label, required, addon }: { id: string; label: string; required?: boolean; addon?: ReactNode }) {
   return (
-    <div className="mb-1.5 flex items-center gap-1">
+    <div className="mb-2 flex items-center gap-1">
       <label htmlFor={id} className="text-label text-ink">
         {label}
       </label>
@@ -27,7 +27,7 @@ function FieldLabel({ id, label, required, addon }: { id: string; label: string;
 
 export const fieldClass = (error?: string | null) =>
   cn(
-    "w-full rounded-sm border bg-canvas px-3 text-body-lg text-ink placeholder:text-muted outline-none",
+    "w-full rounded-md border bg-surface px-3 text-body-lg text-ink placeholder:text-muted outline-none",
     "focus:border-secondary focus:ring-2 focus:ring-primary-soft disabled:bg-surface-soft disabled:text-muted",
     error ? "border-error" : "border-border-strong",
   );

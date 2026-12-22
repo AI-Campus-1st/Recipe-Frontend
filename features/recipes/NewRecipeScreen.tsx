@@ -126,12 +126,12 @@ export function NewRecipeScreen() {
             error={urlError}
           />
           {canPaste && (
-            <Button variant="secondary" size="sm" className="self-start rounded-full" icon={<ClipboardPaste className="size-4" aria-hidden />} onClick={paste}>
+            <Button variant="secondary" size="sm" className="self-start rounded-chip" icon={<ClipboardPaste className="size-5" aria-hidden />} onClick={paste}>
               클립보드에서 붙여넣기
             </Button>
           )}
           {duplicate && (
-            <div role="status" className="rounded-md border border-hairline bg-surface-soft p-3">
+            <div role="status" className="rounded-lg bg-primary-soft p-4">
               <p className="text-body-md text-ink">
                 이미 저장된 레시피예요: <strong>{recipeTitle(duplicate.title)}</strong>
               </p>
@@ -146,7 +146,7 @@ export function NewRecipeScreen() {
               </Button>
             </div>
           )}
-          <Button type="submit" size="lg" className="mt-2" icon={<Sparkles className="size-4" aria-hidden />} loading={importRecipe.isPending}>
+          <Button type="submit" size="lg" className="mt-2" icon={<Sparkles className="size-5" aria-hidden />} loading={importRecipe.isPending}>
             AI로 등록하기
           </Button>
         </form>

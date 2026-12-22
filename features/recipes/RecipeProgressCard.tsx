@@ -20,16 +20,16 @@ function shortSource(url: string | null): string {
 export function RecipeProgressCard({ recipe }: { recipe: Recipe }) {
   const name = recipe.title ? recipeTitle(recipe.title) : shortSource(recipe.sourceUrl);
   return (
-    <li id={`recipe-${recipe.id}`} aria-label={name} className="rounded-md border border-primary/25 bg-primary-soft p-4">
+    <li id={`recipe-${recipe.id}`} aria-label={name} className="rounded-lg border border-hairline bg-primary-soft p-4">
       <div className="flex gap-3">
-        <div aria-hidden className="flex size-16 shrink-0 items-center justify-center rounded-sm bg-surface-strong text-muted">
+        <div aria-hidden className="flex size-18 shrink-0 items-center justify-center rounded-[8px] bg-surface text-muted">
           <Play className="size-5" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
           <h3 className="truncate text-body-lg font-semibold text-ink">{name}</h3>
           <p className="text-caption text-body">AI가 분석 중이에요 · 보통 1분 안팎</p>
-          <div role="progressbar" aria-label={`${name} AI 분석 진행 중`} className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-strong">
-            <div className="h-full w-2/5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />
+          <div role="progressbar" aria-label={`${name} AI 분석 진행 중`} className="mt-1 h-2 overflow-hidden rounded-full bg-primary">
+            <div className="h-full w-2/5 animate-pulse rounded-full bg-accent motion-reduce:animate-none" />
           </div>
         </div>
       </div>

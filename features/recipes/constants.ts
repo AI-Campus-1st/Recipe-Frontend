@@ -1,4 +1,4 @@
-import type { RecipeCategory, RecipeGrade, RecipeSortKey } from "@/lib/api/contracts";
+import type { RecipeCategory, RecipeSortKey } from "@/lib/api/contracts";
 
 /** Recipe list/detail constants (RECIPE-005, RECIPE-006): routes, paging, sort keys and grade presentation. */
 
@@ -40,14 +40,5 @@ export const RECIPE_QUICK_CATEGORIES: RecipeCategory[] = ["main", "simple", "sou
 export const RECIPE_STATUS_FILTERS = ["all", "needs_review", "failed"] as const;
 export type RecipeStatusFilter = (typeof RECIPE_STATUS_FILTERS)[number];
 export const RECIPE_STATUS_FILTER_LABELS: Record<RecipeStatusFilter, string> = { all: "전체", needs_review: "검토 필요", failed: "수집 실패" };
-
-/** Grade chip classes. The letter is always printed, so colour is never the only cue. `null` grade = still being tallied. */
-export const RECIPE_GRADE_STYLES: Record<RecipeGrade, string> = {
-  S: "bg-secondary text-white",
-  A: "bg-accent text-on-accent",
-  B: "bg-primary-soft text-success ring-1 ring-inset ring-success/40",
-  C: "bg-surface-soft text-warning ring-1 ring-inset ring-warning/40",
-  D: "bg-surface-soft text-muted ring-1 ring-inset ring-border-strong",
-};
 
 export const RECIPE_GRADE_PENDING_LABEL = "집계 중";

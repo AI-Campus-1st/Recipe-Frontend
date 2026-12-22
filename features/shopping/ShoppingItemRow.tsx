@@ -21,7 +21,7 @@ export function ShoppingItemRow({ item, onToggle, onManageSubstitute }: Shopping
   const originals = [...new Set(item.substituteFor.map((s) => s.originalName))];
 
   return (
-    <li className={cn("rounded-md border border-hairline p-4", item.checked ? "bg-surface-soft" : "bg-canvas")}>
+    <li className={cn("rounded-md border border-hairline p-4", item.checked ? "bg-surface-soft" : "bg-surface")}>
       <div className="flex items-start justify-between gap-3">
         <Checkbox
           checked={item.checked}
@@ -35,7 +35,7 @@ export function ShoppingItemRow({ item, onToggle, onManageSubstitute }: Shopping
             </span>
           }
         />
-        <span className={cn("pt-2.5 text-right text-body-md", hasUnknown ? "text-warning" : "text-body")}>{amount}</span>
+        <span className={cn("pt-3 text-right text-body-md", hasUnknown ? "text-warning" : "text-body")}>{amount}</span>
       </div>
 
       {item.substituteFor.length > 0 && (

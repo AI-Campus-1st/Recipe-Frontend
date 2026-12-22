@@ -122,7 +122,7 @@ function SideDishModalBody({
             <Button
               variant="secondary"
               size="sm"
-              icon={<Sparkles className="size-4" aria-hidden />}
+              icon={<Sparkles className="size-5" aria-hidden />}
               onClick={requestRecommendations}
               loading={recommend.isPending}
             >

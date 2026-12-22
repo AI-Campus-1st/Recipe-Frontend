@@ -35,7 +35,7 @@ export function RecipeReactionButtons({ recipe }: { recipe: Recipe }) {
     <div className="flex flex-col gap-2">
       <Button
         variant={liked ? "primary" : "secondary"}
-        icon={<ThumbsUp className="size-4" aria-hidden />}
+        icon={<ThumbsUp className="size-5" aria-hidden />}
         aria-pressed={liked}
         disabled={!likeAllowed || recipeLike.isPending}
         onClick={toggleLike}

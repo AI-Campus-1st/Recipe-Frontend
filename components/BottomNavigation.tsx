@@ -34,7 +34,7 @@ export function BottomNavigation() {
   return (
     <nav
       aria-label="주요 화면"
-      className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[var(--app-max-width)] border-t border-hairline bg-canvas pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[var(--app-max-width)] border-t border-hairline bg-surface pb-[env(safe-area-inset-bottom)]"
     >
       <ul className="grid h-[var(--app-bottom-nav-height)] grid-cols-5">
         {ITEMS.map((item) => {
@@ -46,20 +46,26 @@ export function BottomNavigation() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex h-full flex-col items-center justify-center gap-1 text-caption",
-                  active || item.primary ? "font-semibold text-ink" : "text-muted",
+                  "flex h-full flex-col items-center justify-center gap-1 text-caption",
+                  active || item.primary ? "font-bold text-ink" : "text-muted",
                   item.primary && "-mt-5 justify-end pb-2",
                 )}
               >
                 {item.primary ? (
-                  <span className="flex size-12 items-center justify-center rounded-full bg-primary text-accent shadow-overlay">
-                    <Icon className="size-6" strokeWidth={2.5} aria-hidden />
+                  <span className="flex size-12 items-center justify-center rounded-full bg-primary text-accent shadow-fab">
+                    <Icon className="size-5"  aria-hidden />
                   </span>
                 ) : (
-                  <Icon className={cn("size-6", active && "text-secondary")} strokeWidth={active ? 2.25 : 1.75} aria-hidden />
+                  <span
+                    className={cn(
+                      "flex h-8 w-14 items-center justify-center rounded-full transition-colors",
+                      active ? "bg-primary-soft text-primary" : "text-muted",
+                    )}
+                  >
+                    <Icon className="size-5"  aria-hidden />
+                  </span>
                 )}
                 <span>{item.label}</span>
-                {active && !item.primary && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-accent" aria-hidden />}
               </NextLink>
             </li>
           );

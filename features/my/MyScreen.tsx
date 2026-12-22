@@ -19,9 +19,9 @@ const rowClass = "flex min-h-14 w-full items-center gap-3 px-4 text-left text-bo
 
 function Stat({ label, value }: { label: string; value: number | undefined }) {
   return (
-    <div className="flex flex-1 flex-col items-center gap-0.5 py-4">
-      <dd className="text-heading-md text-ink">{value ?? "–"}</dd>
-      <dt className="text-caption text-muted">{label}</dt>
+    <div className="flex flex-1 flex-col items-center gap-1 py-4">
+      <dd className="text-heading-lg text-ink">{value ?? "–"}</dd>
+      <dt className="text-body-md text-muted">{label}</dt>
     </div>
   );
 }
@@ -76,14 +76,14 @@ export function MyScreen() {
 
         <section aria-label="내 활동 요약">
           {summary.isError ? (
-            <div className="flex items-center justify-between gap-3 rounded-md border border-hairline px-4 py-3">
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-hairline bg-surface px-4 py-3">
               <p className="text-body-md text-body">요약을 불러오지 못했어요.</p>
               <Button variant="secondary" size="sm" onClick={() => summary.refetch()} loading={summary.isFetching}>
                 다시 시도
               </Button>
             </div>
           ) : (
-            <dl className="flex divide-x divide-hairline rounded-md border border-hairline">
+            <dl className="flex divide-x divide-hairline rounded-lg border border-hairline bg-surface">
               <Stat label="등록" value={data?.recipeCount} />
               <Stat label="요리" value={data?.cookingLogCount} />
               <Stat label="받은 추천" value={data?.receivedLikeCount} />
@@ -95,7 +95,7 @@ export function MyScreen() {
           <h2 id="my-kitchen" className="mb-2 text-heading-sm text-ink">
             내 주방
           </h2>
-          <ul className="flex flex-col divide-y divide-hairline rounded-md border border-hairline">
+          <ul className="flex flex-col divide-y divide-hairline rounded-lg border border-hairline bg-surface">
             <KitchenLink href="/recipes?view=logs" label="요리 기록" icon={ClipboardList} />
             <KitchenLink href="/weekly" label="주간 식단" icon={CalendarDays} />
             <KitchenLink
@@ -104,7 +104,7 @@ export function MyScreen() {
               icon={ShoppingBasket}
               badge={
                 needed > 0 && (
-                  <span className="rounded-full bg-primary px-2 py-0.5 text-badge text-on-primary">
+                  <span className="text-body-md font-medium text-muted">
                     <span className="sr-only">살 것 </span>
                     {needed}
                   </span>
@@ -118,7 +118,7 @@ export function MyScreen() {
           <h2 id="my-account" className="mb-2 text-heading-sm text-ink">
             계정
           </h2>
-          <div className="rounded-md border border-hairline">
+          <div className="rounded-lg border border-hairline bg-surface">
             <button type="button" aria-haspopup="dialog" onClick={() => setConfirmOpen(true)} className={cn(rowClass, "text-error")}>
               <LogOut className="size-5" aria-hidden />
               <span className="flex-1">로그아웃</span>

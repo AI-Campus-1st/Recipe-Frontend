@@ -225,3 +225,13 @@ export function useCreateCookingLog(recipeId: string) {
     },
   });
 }
+
+/** The viewer's latest cooking log (`GET /cooking-logs?limit=1`) for the home hero; `null` data = no log yet. Refetches with every cooking-log change. */
+export function useLatestCookingLog() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: [...queryKeys.cookingLogs, "latest"] as const,
+    enabled: isAuthenticated,
+    queryFn: async () => (await cookingLogsApi.list({ limit: 1 }))[0] ?? null,
+  });
+}

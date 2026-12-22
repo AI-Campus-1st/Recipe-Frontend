@@ -1,118 +1,84 @@
 "use client";
 
-import { CheckCircle2, Circle } from "lucide-react";
-import { Accordion } from "@/components/Accordion";
-import { InternalLink } from "@/components/Link";
-import { RecipeCard } from "@/components/RecipeCard";
-import { ScreenHeader } from "@/components/ScreenHeader";
-import { BottomActionBar, EmptyState, ErrorState, LoadingState } from "@/components/States";
-import { StatusBadge } from "@/components/StatusBadge";
-import { errorMessage } from "@/lib/api/client";
-import type { MealDetail } from "@/lib/api/contracts";
-import { formatFullDate, formatTime, todayISO } from "@/lib/date";
-import { formatMinutes, formatServings } from "@/lib/format";
-import { AuthStatus } from "@/features/auth/AuthStatus";
-import { IngredientList } from "@/features/recipe-view/IngredientList";
+import { CheckCircle2, ChevronRight } from "lucide-react";
+import NextLink from "next/link";
+import { AUTH_ROUTES } from "@/lib/auth/constants";
+import { authHref } from "@/services/auth";
+import { recipeTitle } from "@/lib/format";
+import { useAuth } from "@/features/auth/hooks";
 import { cookHref } from "@/features/meal-plans/DayMealItem";
 import { useTodayMeal } from "@/features/meal-plans/hooks";
+import { useLatestCookingLog, useRecipes } from "@/features/recipes/hooks";
+import { HomeHero, type HeroVariant } from "./HomeHero";
+import { LinkCard, RankingList, RecommendedStrip, Section } from "./HomeSections";
 
+const RECOMMEND_COUNT = 6;
+const RANKING_COUNT = 5;
+
+/**
+ * Home (UI-003). Hero with the latest cooking log (Muzli), the overlapping link card, 오늘의 추천 (`sort=grade` top) and
+ * 인기 랭킹 (`sort=cooks` top) in the unslop style. Guests see a non-personal hero; the rest is public data.
+ */
 export function HomeScreen() {
-  const today = useTodayMeal();
-  const meal = today.data?.meal ?? null;
+  const { user, isAuthenticated } = useAuth();
+  const latest = useLatestCookingLog();
+  const recommended = useRecipes({ sort: "grade", limit: RECOMMEND_COUNT });
+  const ranking = useRecipes({ sort: "cooks", limit: RANKING_COUNT });
+  const today = useTodayMeal({ enabled: isAuthenticated });
+
+  const variant: HeroVariant = !isAuthenticated
+    ? { kind: "guest" }
+    : latest.data
+      ? { kind: "log", log: latest.data }
+      : { kind: "empty" };
+  const meal = isAuthenticated ? (today.data?.meal ?? null) : null;
 
   return (
     <>
-      <ScreenHeader title={formatFullDate(today.data?.date ?? todayISO())} trailing={<AuthStatus />} />
-      <div className="page-x flex flex-col gap-6 pt-4">
-        {today.isPending ? (
-          <LoadingState label="오늘의 메뉴를 불러오는 중" />
-        ) : today.isError ? (
-          <ErrorState message={errorMessage(today.error)} onRetry={() => today.refetch()} retrying={today.isFetching} />
-        ) : meal ? (
-          <TodayMeal meal={meal} />
-        ) : (
-          <EmptyState
-            title="오늘 확정된 메뉴가 없습니다."
-            description={today.data.hasSavedRecipes ? "주간 식단에서 오늘 식단을 만들어 보세요." : "먼저 레시피를 등록하면 식단을 만들 수 있어요."}
-            action={
-              <>
-                {!today.data.hasSavedRecipes && (
-                  <InternalLink href="/recipes/new" variant="primary">
-                    레시피 등록
-                  </InternalLink>
-                )}
-                <InternalLink href="/weekly" variant={today.data.hasSavedRecipes ? "primary" : "secondary"}>
-                  식단 만들기
-                </InternalLink>
-              </>
-            }
-          />
-        )}
-      </div>
+      {/* While the latest log loads, a signed-in user sees the quiet no-log hero height, never a flash of guest copy. */}
+      <HomeHero
+        variant={isAuthenticated && latest.isPending ? { kind: "empty" } : variant}
+        username={isAuthenticated ? (user?.username ?? "MY") : null}
+        loginHref={authHref(AUTH_ROUTES.login, AUTH_ROUTES.home)}
+      />
+      <LinkCard />
 
       {meal && (
-        <BottomActionBar>
-          <InternalLink href={cookHref(meal.entry.id)} variant="primary" size="lg">
-            요리 시작
-          </InternalLink>
-        </BottomActionBar>
-      )}
-    </>
-  );
-}
-
-function TodayMeal({ meal }: { meal: MealDetail }) {
-  const { entry, main, sides } = meal;
-  return (
-    <>
-      <section aria-labelledby="today-title" className="rounded-lg border border-hairline bg-canvas p-4">
-        <h2 id="today-title" className="mb-3 text-label text-muted">
-          오늘의 레시피
-        </h2>
-        <RecipeCard
-          layout="hero"
-          recipe={main.recipe}
-          href={cookHref(entry.id)}
-          meta={<StatusBadge tone="neutral">{formatMinutes(main.recipe.cookMinutes)}</StatusBadge>}
-        />
-        <Accordion
-          className="mt-3 border-t border-hairline"
-          header={<span className="text-body-md font-semibold text-ink">재료 정보</span>}
-          bodyClassName="pb-1"
-        >
-          <p className="mb-1 text-caption text-muted">계획 인분 {formatServings(entry.servings)}</p>
-          <IngredientList ingredients={main.ingredients} />
-        </Accordion>
-        <p className="mt-2 flex items-center gap-2 border-t border-hairline pt-3 text-body-md" aria-label="요리 완료 상태">
-          {entry.completedAt ? (
-            <>
-              <CheckCircle2 className="size-5 text-success" aria-hidden />
-              <span className="text-success">요리 완료</span>
-              <span className="text-muted">{formatTime(entry.completedAt)}</span>
-            </>
-          ) : (
-            <>
-              <Circle className="size-5 text-border-strong" aria-hidden />
-              <span className="text-body">아직 요리 전이에요</span>
-            </>
-          )}
-        </p>
-      </section>
-
-      {sides.length > 0 && (
-        <section aria-labelledby="sides-title">
-          <h2 id="sides-title" className="mb-2 text-heading-sm text-ink">
-            곁들임 레시피
-          </h2>
-          <ul className="flex flex-col gap-2">
-            {sides.map((side) => (
-              <li key={side.recipe.id} className="rounded-md border border-hairline bg-canvas p-3">
-                <RecipeCard recipe={side.recipe} href={cookHref(entry.id, side.recipe.id)} meta={formatMinutes(side.recipe.cookMinutes)} />
-              </li>
-            ))}
-          </ul>
+        <section aria-label="오늘의 식단" className="page-x mt-3">
+          <NextLink
+            href={cookHref(meal.entry.id)}
+            className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-hairline bg-surface px-4 py-3"
+          >
+            <span className="min-w-0">
+              <span className="block text-caption text-muted">오늘의 식단</span>
+              <span className="block truncate text-body-lg font-bold text-ink">{recipeTitle(meal.main.recipe.title)}</span>
+            </span>
+            {meal.entry.completedAt ? (
+              <span aria-label="요리 완료 상태" className="inline-flex shrink-0 items-center gap-1 text-body-md text-muted">
+                <CheckCircle2 className="size-5 text-primary" aria-hidden />
+                요리 완료
+              </span>
+            ) : (
+              <span className="inline-flex shrink-0 items-center gap-1 text-body-md text-primary">
+                요리 시작
+                <ChevronRight className="size-5" aria-hidden />
+              </span>
+            )}
+          </NextLink>
         </section>
       )}
+
+      <Section title="오늘의 추천" moreHref="/explore">
+        <RecommendedStrip
+          recipes={recommended.data}
+          loading={recommended.isPending}
+          error={recommended.isError}
+          onRetry={() => recommended.refetch()}
+        />
+      </Section>
+      <Section title="인기 랭킹" moreHref="/explore?sort=cooks">
+        <RankingList recipes={ranking.data} loading={ranking.isPending} error={ranking.isError} onRetry={() => ranking.refetch()} />
+      </Section>
     </>
   );
 }

@@ -272,7 +272,7 @@ function IngredientRows({ rows, units, unitByCode, unitsState, onRetryUnits, err
   const listError = errors.ingredients;
   return (
     <fieldset aria-describedby={listError ? "manual-ingredients-error" : undefined}>
-      <legend className="mb-1.5 flex items-center gap-1">
+      <legend className="mb-2 flex items-center gap-1">
         <span className="text-label text-ink">재료</span>
         <span className="text-caption text-warning">필수</span>
       </legend>
@@ -361,7 +361,7 @@ function IngredientRows({ rows, units, unitByCode, unitsState, onRetryUnits, err
           </button>
         </p>
       )}
-      <Button variant="ghost" size="sm" icon={<Plus className="size-4" aria-hidden />} onClick={onAdd} className="mt-2">
+      <Button variant="ghost" size="sm" icon={<Plus className="size-5" aria-hidden />} onClick={onAdd} className="mt-2">
         재료 추가
       </Button>
     </fieldset>

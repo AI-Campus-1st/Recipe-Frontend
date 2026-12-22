@@ -1,10 +1,8 @@
 "use client";
 
-import { useAuth } from "@/features/auth/hooks";
-import { GuestHome } from "./GuestHome";
 import { HomeScreen } from "./HomeScreen";
 
+/** Home is open to guests; only the hero differs (see `HomeScreen`). */
 export function HomeEntry() {
-  const { isAuthenticated } = useAuth();
-  return isAuthenticated ? <HomeScreen /> : <GuestHome />;
+  return <HomeScreen />;
 }

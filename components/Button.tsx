@@ -14,10 +14,10 @@ const variants: Record<ButtonVariant, string> = {
   primary:
     "bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active disabled:bg-primary-disabled disabled:text-muted",
   secondary:
-    "bg-canvas text-ink border border-border-strong hover:bg-surface-soft active:bg-surface-strong disabled:text-muted disabled:border-hairline disabled:bg-surface-soft",
-  ghost: "bg-transparent text-secondary hover:bg-surface-soft active:bg-surface-strong disabled:text-muted",
+    "bg-surface text-ink border border-border-strong hover:bg-surface-soft active:bg-surface-strong disabled:text-muted disabled:border-hairline disabled:bg-surface-soft",
+  ghost: "bg-transparent text-primary hover:bg-surface-soft active:bg-surface-strong disabled:text-muted",
   destructive:
-    "bg-canvas text-error border border-error hover:bg-error hover:text-white active:bg-error active:text-white disabled:opacity-50",
+    "bg-surface text-error border border-error/40 hover:bg-error-soft active:bg-error-soft disabled:opacity-50",
 };
 
 const sizes: Record<ButtonSize, string> = {
@@ -58,7 +58,7 @@ export function Button({
       onClick={loading ? undefined : onClick}
       {...rest}
     >
-      {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : icon}
+      {loading ? <Loader2 className="size-5 animate-spin" aria-hidden /> : icon}
       {children}
     </button>
   );

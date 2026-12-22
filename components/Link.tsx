@@ -44,7 +44,7 @@ export function ExternalLink({ href, children, className, variant, size }: LinkP
       }
     >
       {children}
-      <ExternalIcon className="size-4" aria-hidden />
+      <ExternalIcon className="size-5" aria-hidden />
       <span className="sr-only">(새 탭에서 열림)</span>
     </a>
   );

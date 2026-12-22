@@ -1,11 +1,11 @@
 import { Star } from "lucide-react";
 import NextLink from "next/link";
+import { GradePill } from "@/components/GradePill";
 import { RecipeImage } from "@/components/RecipeCard";
-import { cn } from "@/lib/cn";
 import type { CookingLogSummary, MyCookingLog } from "@/lib/api/contracts";
 import { formatDateWithWeekday } from "@/lib/date";
 import { formatMinutes, recipeTitle } from "@/lib/format";
-import { RECIPE_GRADE_STYLES, RECIPE_ROUTES } from "@/features/recipes/constants";
+import { RECIPE_ROUTES } from "@/features/recipes/constants";
 
 interface CookingLogItemProps {
   log: CookingLogSummary;
@@ -31,21 +31,21 @@ export function CookingLogItem({ log, recipe }: CookingLogItemProps) {
       {!hasReview(log) && <p className="mt-1 text-caption text-muted">요리 완료</p>}
     </>
   );
-  if (!recipe) return <li className="rounded-sm bg-surface-soft px-3 py-2 text-body-md">{details}</li>;
+  if (!recipe) return <li className="rounded-md bg-surface-soft px-3 py-2 text-body-md">{details}</li>;
 
   const title = recipeTitle(recipe.title);
   return (
     <li>
       <NextLink
         href={RECIPE_ROUTES.detail(recipe.id)}
-        className="flex min-h-11 items-start gap-3 rounded-md border border-hairline bg-canvas p-3 text-body-md"
+        className="flex min-h-11 items-start gap-3 rounded-md border border-hairline bg-surface p-3 text-body-md"
       >
-        <RecipeImage src={recipe.imageUrl} alt={title} width={64} height={64} className="size-16 shrink-0 rounded-sm" />
+        <RecipeImage src={recipe.imageUrl} alt={title} width={72} height={72} className="size-18 shrink-0 rounded-[8px]" />
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex items-center gap-2">
             <h3 className="truncate text-body-lg font-semibold text-ink">{title}</h3>
             {recipe.grade && (
-              <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-badge", RECIPE_GRADE_STYLES[recipe.grade])}>등급 {recipe.grade}</span>
+              <GradePill grade={recipe.grade} />
             )}
           </div>
           {details}
