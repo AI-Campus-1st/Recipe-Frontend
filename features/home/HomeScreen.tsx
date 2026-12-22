@@ -1,71 +1,54 @@
 "use client";
 
-import { CheckCircle2, ChevronRight } from "lucide-react";
-import NextLink from "next/link";
+import { useState } from "react";
+import type { RecipeSummary } from "@/lib/api/contracts";
 import { AUTH_ROUTES } from "@/lib/auth/constants";
 import { authHref } from "@/services/auth";
-import { recipeTitle } from "@/lib/format";
 import { useAuth } from "@/features/auth/hooks";
-import { cookHref } from "@/features/meal-plans/DayMealItem";
-import { useTodayMeal } from "@/features/meal-plans/hooks";
+import { useTodayMeals } from "@/features/meal-plans/hooks";
+import { CookingLogSheet } from "@/features/recipes/CookingLogSheet";
 import { useLatestCookingLog, useRecipes } from "@/features/recipes/hooks";
-import { HomeHero, type HeroVariant } from "./HomeHero";
+import { useShoppingSummary } from "@/features/shopping/hooks";
+import { HomeHeader } from "./HomeHeader";
+import { GuestLead, LatestLogLead, NoLogLead, TodayMealsLead } from "./HomeLead";
 import { LinkCard, RankingList, RecommendedStrip, Section } from "./HomeSections";
 
 const RECOMMEND_COUNT = 6;
 const RANKING_COUNT = 5;
 
 /**
- * Home (UI-003). Hero with the latest cooking log (Muzli), the overlapping link card, 오늘의 추천 (`sort=grade` top) and
- * 인기 랭킹 (`sort=cooks` top) in the unslop style. Guests see a non-personal hero; the rest is public data.
+ * Home (UI-003, UI-008 layout H2): green field (search, cart badge, quick chips), the link card on its curved edge, then on
+ * white today's meals, else the latest cooking log, else the no-log invitation (guests: the intro), 오늘의 추천, 인기 랭킹.
  */
 export function HomeScreen() {
-  const { user, isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth();
   const latest = useLatestCookingLog();
   const recommended = useRecipes({ sort: "grade", limit: RECOMMEND_COUNT });
   const ranking = useRecipes({ sort: "cooks", limit: RANKING_COUNT });
-  const today = useTodayMeal({ enabled: isAuthenticated });
+  const today = useTodayMeals({ enabled: isAuthenticated });
+  const summary = useShoppingSummary({ enabled: isAuthenticated });
+  const [recordTarget, setRecordTarget] = useState<RecipeSummary | null>(null);
 
-  const variant: HeroVariant = !isAuthenticated
-    ? { kind: "guest" }
-    : latest.data
-      ? { kind: "log", log: latest.data }
-      : { kind: "empty" };
-  const meal = isAuthenticated ? (today.data?.meal ?? null) : null;
+  const meals = isAuthenticated && today.data && today.data.items.length > 0 ? today.data : null;
+  // While today's meal or the latest log loads, a signed-in user sees nothing in the lead slot (no flash of guest or no-log copy).
+  const leadPending = isAuthenticated && (today.isPending || (!meals && latest.isPending));
 
   return (
     <>
-      {/* While the latest log loads, a signed-in user sees the quiet no-log hero height, never a flash of guest copy. */}
-      <HomeHero
-        variant={isAuthenticated && latest.isPending ? { kind: "empty" } : variant}
-        username={isAuthenticated ? (user?.username ?? "MY") : null}
-        loginHref={authHref(AUTH_ROUTES.login, AUTH_ROUTES.home)}
-      />
+      <HomeHeader loginHref={isAuthenticated ? null : authHref(AUTH_ROUTES.login, AUTH_ROUTES.home)} neededCount={summary.data?.neededCount ?? 0} />
       <LinkCard />
-
-      {meal && (
-        <section aria-label="오늘의 식단" className="page-x mt-3">
-          <NextLink
-            href={cookHref(meal.entry.id)}
-            className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-hairline bg-surface px-4 py-3"
-          >
-            <span className="min-w-0">
-              <span className="block text-caption text-muted">오늘의 식단</span>
-              <span className="block truncate text-body-lg font-bold text-ink">{recipeTitle(meal.main.recipe.title)}</span>
-            </span>
-            {meal.entry.completedAt ? (
-              <span aria-label="요리 완료 상태" className="inline-flex shrink-0 items-center gap-1 text-body-md text-muted">
-                <CheckCircle2 className="size-5 text-primary" aria-hidden />
-                요리 완료
-              </span>
-            ) : (
-              <span className="inline-flex shrink-0 items-center gap-1 text-body-md text-primary">
-                요리 시작
-                <ChevronRight className="size-5" aria-hidden />
-              </span>
-            )}
-          </NextLink>
-        </section>
+      {!isAuthenticated ? (
+        <GuestLead />
+      ) : leadPending ? (
+        <div aria-hidden className="page-x pt-5">
+          <div className="h-32 animate-pulse rounded-md bg-surface-strong motion-reduce:animate-none" />
+        </div>
+      ) : meals ? (
+        <TodayMealsLead today={meals} onRecord={setRecordTarget} />
+      ) : latest.data ? (
+        <LatestLogLead log={latest.data} />
+      ) : (
+        <NoLogLead />
       )}
 
       <Section title="오늘의 추천" moreHref="/explore">
@@ -79,6 +62,7 @@ export function HomeScreen() {
       <Section title="인기 랭킹" moreHref="/explore?sort=cooks">
         <RankingList recipes={ranking.data} loading={ranking.isPending} error={ranking.isError} onRetry={() => ranking.refetch()} />
       </Section>
+      <CookingLogSheet recipe={recordTarget} onClose={() => setRecordTarget(null)} />
     </>
   );
 }

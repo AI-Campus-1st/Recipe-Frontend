@@ -27,7 +27,8 @@ import type {
   SideDishRecommendationRequest,
   SideDishRecommendationResponse,
   SubstituteOptions,
-  TodayMealResponse,
+  TodayMeals,
+  ShoppingSummary,
   Unit,
   WeeklyMealPlan,
 } from "./contracts";
@@ -112,7 +113,7 @@ export const mealPlansApi = {
   detail: (entryId: string) => apiRequest<MealDetail>(`/meal-plans/entries/${enc(entryId)}`),
   complete: (entryId: string) =>
     apiRequest<CompleteMealResponse>(`/meal-plans/entries/${enc(entryId)}/complete`, { method: "POST" }),
-  today: () => apiRequest<TodayMealResponse>("/meals/today"),
+  today: () => apiRequest<TodayMeals>("/meals/today"),
   review: (logId: string, body: CookingReviewRequest) =>
     apiRequest<CookingLogSummary>(`/cooking-logs/${enc(logId)}/review`, { method: "PUT", body }),
   /* MEAL-001: manual day meal and completion undo */
@@ -124,6 +125,7 @@ export const mealPlansApi = {
 };
 
 export const shoppingApi = {
+  summary: () => apiRequest<ShoppingSummary>("/shopping-lists/summary"),
   list: (weekStart: ISODate) => apiRequest<ShoppingList>(`/shopping-lists/${enc(weekStart)}`),
   setChecked: (weekStart: ISODate, itemId: string, checked: boolean) =>
     apiRequest<ShoppingList>(`/shopping-lists/${enc(weekStart)}/items/${enc(itemId)}`, {

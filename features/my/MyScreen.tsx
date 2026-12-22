@@ -1,17 +1,15 @@
 "use client";
 
-import { CalendarDays, ChevronRight, ClipboardList, LogOut, ShoppingBasket, User, type LucideIcon } from "lucide-react";
+import { ChevronRight, ClipboardList, LogOut, User, type LucideIcon } from "lucide-react";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Button } from "@/components/Button";
 import { Modal } from "@/components/Modal";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useToast } from "@/components/Toast";
 import { useAuth, useLogout } from "@/features/auth/hooks";
-import { useShoppingList } from "@/features/shopping/hooks";
 import { AUTH_MESSAGES } from "@/lib/auth/messages";
-import { startOfWeek, todayISO } from "@/lib/date";
 import { cn } from "@/lib/cn";
 import { useMySummary } from "./hooks";
 
@@ -26,29 +24,26 @@ function Stat({ label, value }: { label: string; value: number | undefined }) {
   );
 }
 
-function KitchenLink({ href, label, icon: Icon, badge }: { href: string; label: string; icon: LucideIcon; badge?: ReactNode }) {
+function KitchenLink({ href, label, icon: Icon }: { href: string; label: string; icon: LucideIcon }) {
   return (
     <li>
       <NextLink href={href} className={rowClass}>
         <Icon className="size-5 text-secondary" aria-hidden />
         <span className="flex-1">{label}</span>
-        {badge}
         <ChevronRight className="size-5 text-muted" aria-hidden />
       </NextLink>
     </li>
   );
 }
 
-/** MY tab: account, summary numbers, 내 주방 entries (요리 기록·주간 식단·장보기) and logout behind a confirm sheet. */
+/** MY tab: account, summary numbers, the 요리 기록 entry (식단·장보기 live in the 식단 tab) and logout behind a confirm sheet. */
 export function MyScreen() {
   const router = useRouter();
   const toast = useToast();
   const { user } = useAuth();
   const summary = useMySummary();
-  const shopping = useShoppingList(startOfWeek(todayISO()));
   const logout = useLogout({ onDone: () => router.replace("/") });
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const needed = shopping.data?.neededCount ?? 0;
   const data = summary.data;
 
   const onLogout = () =>
@@ -61,7 +56,7 @@ export function MyScreen() {
       <ScreenHeader title="MY" />
       <div className="page-x flex flex-col gap-6 pt-4">
         <section aria-label="프로필" className="flex items-center gap-4">
-          <span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-surface-soft text-secondary">
+          <span className="flex size-16 shrink-0 items-center justify-center rounded-md bg-surface-soft text-secondary">
             <User className="size-8" aria-hidden />
           </span>
           <div className="min-w-0">
@@ -97,20 +92,6 @@ export function MyScreen() {
           </h2>
           <ul className="flex flex-col divide-y divide-hairline rounded-lg border border-hairline bg-surface">
             <KitchenLink href="/recipes?view=logs" label="요리 기록" icon={ClipboardList} />
-            <KitchenLink href="/weekly" label="주간 식단" icon={CalendarDays} />
-            <KitchenLink
-              href="/shopping"
-              label="장보기"
-              icon={ShoppingBasket}
-              badge={
-                needed > 0 && (
-                  <span className="text-body-md font-medium text-muted">
-                    <span className="sr-only">살 것 </span>
-                    {needed}
-                  </span>
-                )
-              }
-            />
           </ul>
         </section>
 

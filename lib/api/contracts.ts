@@ -286,6 +286,31 @@ export interface MealDetail {
   sides: CookingRecipeView[];
 }
 
+/**
+ * One recipe of today's meal (`GET /meals/today`, Recipe-Backend#27 draft: one row per date and recipe, no main/side split).
+ * Field names are a draft; the hooks in `features/meal-plans` are the only readers.
+ */
+export interface TodayMealItem {
+  /** Meal entry of this date and recipe. */
+  id: string;
+  recipe: RecipeSummary;
+  category: RecipeCategory | null;
+  servings: number;
+  /** Set once the recipe has a cooking record for today. */
+  completedAt: ISODateTime | null;
+}
+
+export interface TodayMeals {
+  date: ISODate;
+  items: TodayMealItem[];
+}
+
+/** `GET /shopping-lists/summary` (Recipe-Backend#28 draft): only what the 장보기 badge needs. */
+export interface ShoppingSummary {
+  neededCount: number;
+}
+
+/** Pre-calendar shape of today's meal (one main + sides); the mock keeps it as a fixture for cooking-mode tests. */
 export interface TodayMealResponse {
   date: ISODate;
   meal: MealDetail | null;

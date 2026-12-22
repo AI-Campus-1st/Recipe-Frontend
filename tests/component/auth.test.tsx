@@ -119,15 +119,15 @@ describe("SignupScreen", () => {
 
 describe("AuthGuard", () => {
   it("shows guests the gate (reason, login, sign-up, browse) instead of redirecting", async () => {
-    window.history.pushState({}, "", "/weekly?week=2026-12-14");
+    window.history.pushState({}, "", "/meals?week=2026-12-14");
     renderWithProviders(
       <AuthGuard gate="recipes">
         <p>비밀 화면</p>
       </AuthGuard>,
     );
     expect(screen.getByRole("heading", { level: 2, name: /나만의 레시피북/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login?next=%2Fweekly%3Fweek%3D2026-12-14&reason=my-recipes");
-    expect(screen.getByRole("link", { name: "회원가입" })).toHaveAttribute("href", "/signup?next=%2Fweekly%3Fweek%3D2026-12-14&reason=my-recipes");
+    expect(screen.getByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login?next=%2Fmeals%3Fweek%3D2026-12-14&reason=my-recipes");
+    expect(screen.getByRole("link", { name: "회원가입" })).toHaveAttribute("href", "/signup?next=%2Fmeals%3Fweek%3D2026-12-14&reason=my-recipes");
     expect(screen.getByRole("link", { name: /둘러보기/ })).toHaveAttribute("href", "/explore");
     expect(screen.queryByText("비밀 화면")).not.toBeInTheDocument();
     expect(routerMock.replace).not.toHaveBeenCalled();

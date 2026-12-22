@@ -14,6 +14,7 @@ export const queryKeys = {
   today: ["today"] as const,
   shopping: (weekStart: ISODate) => ["shopping", weekStart] as const,
   shoppingAll: ["shopping"] as const,
+  shoppingSummary: ["shopping", "summary"] as const,
   substitutes: (weekStart: ISODate, itemId: string) => ["substitutes", weekStart, itemId] as const,
   cookingLogs: ["cookingLogs"] as const,
   mySummary: ["me", "summary"] as const,

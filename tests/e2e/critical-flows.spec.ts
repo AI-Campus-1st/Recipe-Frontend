@@ -8,10 +8,10 @@ test.beforeEach(async ({ page }) => {
   await startSignedIn(page);
 });
 
-/** 주간 식단 and 장보기 are reached through the MY tab now. */
-async function openFromMy(page: Page, name: "주간 식단" | "장보기") {
-  await page.getByRole("link", { name: "MY" }).click();
-  await page.getByRole("link", { name }).click();
+/** 캘린더 and 장보기 are the two sides of the 식단 tab. */
+async function openMeals(page: Page, side: "캘린더" | "장보기") {
+  await page.getByRole("navigation", { name: "주요 화면" }).getByRole("link", { name: "식단" }).click();
+  await page.getByRole("navigation", { name: "식단 보기" }).getByRole("link", { name: new RegExp(`^${side}`) }).click();
 }
 
 async function freshStart(page: Page, path = "/") {
@@ -54,7 +54,7 @@ test("add a recipe by link, watch it collect, review it and see it saved", async
 test("day meal: create with an unchecked linked side, edit, undo completion, delete; past days locked", async ({ page }) => {
   // Friday 2026-11-06 so the seeded week has past, today and future days (Mon 제육볶음 is past, today 김치볶음밥).
   await page.clock.setFixedTime(new Date("2026-11-06T10:00:00"));
-  await freshStart(page, "/weekly");
+  await freshStart(page, "/meals");
   const days = page.getByRole("list", { name: "날짜별 식단" }).getByRole("listitem");
   const monday = days.filter({ hasText: "11월 2일 (월)" });
   const today = days.filter({ hasText: "11월 6일 (금)" });
@@ -100,11 +100,11 @@ test("day meal: create with an unchecked linked side, edit, undo completion, del
   await edit.getByRole("button", { name: "저장" }).click();
   await expect(page.getByText("11월 6일 (금) 식단을 저장했어요.")).toBeVisible();
   await expect(today).toContainText("참치마요 덮밥");
-  await openFromMy(page, "장보기");
+  await openMeals(page, "장보기");
   await expect(page.getByText("참치캔", { exact: true })).toBeVisible();
 
   // Complete it from the cooking screen, then `완료 취소` unlocks `수정`.
-  await openFromMy(page, "주간 식단");
+  await openMeals(page, "캘린더");
   await today.getByRole("link").first().click();
   await page.getByRole("button", { name: "요리 완료" }).click();
   // Escape instead of `스킵`: the Next dev issues badge overlaps that button on this viewport.
@@ -122,7 +122,7 @@ test("day meal: create with an unchecked linked side, edit, undo completion, del
 });
 
 test("prepare ingredients and apply a substitute on the shopping list", async ({ page }) => {
-  await freshStart(page, "/shopping");
+  await freshStart(page, "/meals/shopping");
   const summary = page.getByRole("region", { name: "장보기 요약" });
   await expect(summary).toContainText("필요한 재료");
   const butter = page.getByRole("listitem").filter({ has: page.getByText("버터", { exact: true }) });
@@ -143,23 +143,27 @@ test("prepare ingredients and apply a substitute on the shopping list", async ({
   expect((await saved).ok()).toBe(true);
   await expect(oil.getByRole("link", { name: /쿠팡 검색/ })).toHaveCount(0);
   // Reload without `?scenario=` (which would reseed) to confirm the state persisted.
-  await page.goto("/shopping");
+  await page.goto("/meals/shopping");
   await expect(page.getByRole("listitem").filter({ has: page.getByText("식용유", { exact: true }) }).getByRole("checkbox")).toBeChecked();
 });
 
-test("start cooking from home, complete, and skip the review", async ({ page }) => {
+test("record today's meal from home: the cooking-log sheet, not cook mode; the row turns to 완료 and persists", async ({ page }) => {
   await freshStart(page, "/");
-  await page.getByRole("link", { name: "요리 시작" }).click();
-  await expect(page.getByRole("heading", { name: "조리 순서" })).toBeVisible();
-  await page.getByRole("button", { name: "요리 완료" }).click();
-  const review = page.getByRole("dialog", { name: "요리 평가" });
-  await expect(review).toBeVisible();
-  await review.getByRole("button", { name: "스킵" }).click();
-  await expect(page.getByText(/요리 완료 ·/)).toBeVisible();
+  const meals = page.getByRole("region", { name: "오늘의 식단" });
+  const record = meals.getByRole("button", { name: /기록하기$/ }).first();
+  await expect(record).toBeVisible();
+  const total = await meals.getByRole("listitem").count();
+  await record.click();
+  const sheet = page.getByRole("dialog", { name: "요리 기록 남기기" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "기록 저장" }).click();
+  await expect(page).toHaveURL(/\/\?scenario=default$/);
+  await expect(meals.getByText("완료", { exact: true })).toHaveCount(1);
+  await expect(meals.getByRole("button", { name: /기록하기$/ })).toHaveCount(total - 1);
 
-  // The cooking screen has no tab bar: go back to the previous screen, then home.
+  // Reload without `?scenario=` (which would reseed): the record persisted.
   await page.goto("/");
-  await expect(page.getByLabel("요리 완료 상태")).toContainText("요리 완료");
+  await expect(page.getByRole("region", { name: "오늘의 식단" }).getByText("완료", { exact: true })).toHaveCount(1);
 });
 
 test("like another user's recipe and record cooking without a meal, counts follow and persist", async ({ page }) => {

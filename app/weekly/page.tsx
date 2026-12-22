@@ -1,10 +1,6 @@
-import { AuthGuard } from "@/features/auth/AuthGuard";
-import { WeeklyScreen } from "@/features/meal-plans/WeeklyScreen";
+import { redirect } from "next/navigation";
 
+/** Old URL of the weekly meal screen; the 식단 tab (calendar) replaced it. */
 export default function WeeklyPage() {
-  return (
-    <AuthGuard>
-      <WeeklyScreen />
-    </AuthGuard>
-  );
+  redirect("/meals");
 }

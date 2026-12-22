@@ -9,7 +9,7 @@ describe("WeeklyScreen", () => {
   it("shows every day of the week with the day meal action", async () => {
     renderWithProviders(<WeeklyScreen />);
     const list = await screen.findByRole("list", { name: "날짜별 식단" });
-    expect(screen.getByRole("banner")).toHaveTextContent(/^주간 식단$/);
+    expect(screen.queryByRole("banner")).not.toBeInTheDocument(); // the 식단 tab frame owns the header
     expect(screen.queryByRole("button", { name: "다음 주" })).not.toBeInTheDocument();
     expect(within(list).getAllByRole("listitem").length).toBeGreaterThanOrEqual(7);
     expect(screen.getByRole("button", { name: "하루 식단 생성" })).toBeInTheDocument();

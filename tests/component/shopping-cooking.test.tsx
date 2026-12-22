@@ -21,7 +21,6 @@ describe("ShoppingScreen", () => {
     const user = userEvent.setup();
     renderWithProviders(<ShoppingScreen />);
     const butter = await itemNamed("버터");
-    expect(screen.getByRole("banner")).toHaveTextContent(/^장보기$/);
     const coupang = within(butter).getByRole("link", { name: /쿠팡 검색/ });
     expect(coupang).toHaveAttribute("href", "https://www.coupang.com/np/search?q=%EB%B2%84%ED%84%B0");
     expect(coupang).toHaveAttribute("target", "_blank");
@@ -69,7 +68,7 @@ describe("ShoppingScreen", () => {
     resetDb(createSeed({ empty: true }));
     renderWithProviders(<ShoppingScreen />);
     expect(await screen.findByText("장보기 목록이 아직 없어요")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "주간 식단 보기" })).toHaveAttribute("href", "/weekly");
+    expect(screen.getByRole("link", { name: "주간 식단 보기" })).toHaveAttribute("href", "/meals");
   });
 
   it("rolls back a check that failed to save", async () => {

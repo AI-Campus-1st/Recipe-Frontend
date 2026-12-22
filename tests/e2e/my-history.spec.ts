@@ -14,15 +14,16 @@ async function shot(page: Page, name: string) {
 const freshStart = (page: Page, path: string) => page.goto(`${path}${path.includes("?") ? "&" : "?"}scenario=default`);
 const settle = (page: Page) => page.waitForTimeout(400); // sheet slide-in
 
-test("MY shows the summary and 내 주방, and logout asks first", async ({ page }) => {
+test("MY shows the summary and 요리 기록 (no meal or shopping links), and logout asks first", async ({ page }) => {
   await startSignedIn(page);
   await freshStart(page, "/my");
   await expect(page.getByRole("heading", { level: 1, name: "MY" })).toBeVisible();
   const stats = page.getByLabel("내 활동 요약");
   await expect(stats.getByText("받은 추천")).toBeVisible();
   await expect(stats.getByText("–")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "주간 식단" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /^장보기/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "요리 기록" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "주간 식단" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^장보기/ })).toHaveCount(0);
   await shot(page, "01-my");
 
   await page.getByRole("button", { name: "로그아웃" }).click();
