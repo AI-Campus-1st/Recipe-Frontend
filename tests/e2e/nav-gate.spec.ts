@@ -41,6 +41,21 @@ test("five tabs with ＋ in the middle; the old weekly and shopping URLs redirec
   }
 });
 
+test("the ＋ button is a circle that rises slightly above the bar, its label level with the others", async ({ page }) => {
+  await freshStart(page, "/");
+  const nav = page.getByRole("navigation", { name: "주요 화면" });
+  const plus = nav.getByRole("link", { name: "등록" });
+  const bar = (await nav.boundingBox())!;
+  const circle = (await plus.locator("span").first().boundingBox())!;
+  const label = (await plus.getByText("등록").boundingBox())!;
+  const home = (await nav.getByText("홈").boundingBox())!;
+
+  expect(circle.width).toBe(circle.height);
+  expect(bar.y - circle.y).toBeGreaterThanOrEqual(10);
+  expect(bar.y - circle.y).toBeLessThanOrEqual(14);
+  expect(Math.abs(label.y + label.height - (home.y + home.height))).toBeLessThanOrEqual(2);
+});
+
 test("guests: 내 레시피 and MY show the gate, the tab bar stays", async ({ page }) => {
   await freshStart(page, "/");
   const nav = page.getByRole("navigation", { name: "주요 화면" });

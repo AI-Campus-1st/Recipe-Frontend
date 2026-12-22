@@ -55,6 +55,7 @@ Follow existing repository conventions.
 - Use deterministic fixtures and mock API handlers.
 - Test user interactions, API states, validation, and error handling.
 - Use Playwright for critical end-to-end flows.
+- Screenshots are saved under `docs/refs/screens-<date>/` but never committed (no `git add -f`).
 - Do not weaken assertions to pass tests.
 
 ## Commands

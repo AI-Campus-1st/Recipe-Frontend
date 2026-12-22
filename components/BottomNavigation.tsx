@@ -48,11 +48,11 @@ export function BottomNavigation() {
                 className={cn(
                   "flex h-full flex-col items-center justify-center gap-1 text-caption",
                   active || item.primary ? "font-bold text-ink" : "text-muted",
-                  item.primary && "-mt-5 justify-end pb-2",
                 )}
               >
                 {item.primary ? (
-                  <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-accent shadow-fab">
+                  // The negative margins leave a 32px layout box like the other icons, so the label lines up and the circle rises 12px above the bar.
+                  <span className="-mb-0.5 -mt-[18px] flex size-[52px] shrink-0 items-center justify-center rounded-full bg-primary text-accent shadow-fab">
                     <Icon className="size-6" strokeWidth={2.5} aria-hidden />
                   </span>
                 ) : (
