@@ -17,8 +17,8 @@ async function logoutFromMy(page: Page) {
 
 test("guests browse the public list and detail; personal screens show a gate instead of redirecting", async ({ page }) => {
   await freshStart(page, "/explore");
-  await expect(page.getByRole("button", { name: "제육볶음 상세 보기" })).toBeVisible();
-  await page.getByRole("button", { name: "제육볶음 상세 보기" }).click();
+  await expect(page.getByRole("link", { name: "제육볶음 상세 보기" })).toBeVisible();
+  await page.getByRole("link", { name: "제육볶음 상세 보기" }).click();
   await expect(page).toHaveURL(/\/recipes\/r-jeyuk$/);
   await expect(page.getByRole("heading", { level: 2, name: "제육볶음" })).toBeVisible();
 
