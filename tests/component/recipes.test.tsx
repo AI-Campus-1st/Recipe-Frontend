@@ -429,6 +429,18 @@ describe("RecipesScreen grade order, search and paging (RECIPE-006, RECIPE-008)"
     await waitFor(() => expect(["어묵볶음", "이름 미확인 레시피"]).toContain(titles()[0]));
   });
 
+  it("has a back button to 홈 on 탐색 and none on 내 레시피 (a tab root)", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderWithProviders(<RecipesScreen />);
+    await screen.findByRole("listitem", { name: "김치볶음밥" });
+    await user.click(screen.getByRole("button", { name: "뒤로 가기" }));
+    expect(routerMock.push).toHaveBeenLastCalledWith("/");
+    unmount();
+    renderWithProviders(<RecipesScreen mine />);
+    await screen.findByRole("banner");
+    expect(screen.queryByRole("button", { name: "뒤로 가기" })).not.toBeInTheDocument();
+  });
+
   it("keeps the choices in the URL, follows back and resets from the sheet", async () => {
     const user = userEvent.setup();
     locationMock.pathname = "/explore";

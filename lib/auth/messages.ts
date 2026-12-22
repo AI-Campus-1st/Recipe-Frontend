@@ -37,6 +37,7 @@ export const AUTH_REASONS = {
   "delete-recipe": { banner: "레시피를 삭제하려면 로그인이 필요해요.", sheet: "레시피 삭제는 로그인 후 사용할 수 있어요." },
   "my-recipes": { banner: "내 레시피를 보려면 로그인이 필요해요.", sheet: "내 레시피는 로그인 후 볼 수 있어요." },
   my: { banner: "내 정보를 보려면 로그인이 필요해요.", sheet: "내 정보는 로그인 후 볼 수 있어요." },
+  meals: { banner: "식단을 쓰려면 로그인이 필요해요.", sheet: "식단 캘린더와 장보기는 로그인 후 쓸 수 있어요." },
   expired: { banner: "로그인이 만료됐어요. 보안을 위해 다시 로그인해 주세요.", sheet: "보안을 위해 다시 로그인해 주세요." },
 } as const;
 
@@ -51,8 +52,15 @@ export function parseAuthReason(value: string | null | undefined): AuthReason | 
 export const GATE_MESSAGES = {
   recipes: { title: "내 레시피", headline: "로그인하고\n나만의 레시피북을 만드세요", reason: "my-recipes" },
   my: { title: "MY", headline: "로그인하고\n내 활동을 확인하세요", reason: "my" },
+  meals: {
+    title: "식단",
+    subtitle: "캘린더로 식단을 정하고 필요한 재료를 모아요",
+    headline: "로그인이 필요해요",
+    description: "로그인하면 식단 캘린더와 장보기 목록을 쓸 수 있어요.\n레시피 탐색은 로그인 없이 볼 수 있어요",
+    reason: "meals",
+  },
   default: { title: "로그인 필요", headline: "로그인이 필요해요", reason: "default" },
-} as const satisfies Record<string, { title: string; headline: string; reason: AuthReason }>;
+} as const satisfies Record<string, { title: string; subtitle?: string; headline: string; description?: string; reason: AuthReason }>;
 export type GateKind = keyof typeof GATE_MESSAGES;
 
 export const SESSION_EXPIRED_MESSAGES = {

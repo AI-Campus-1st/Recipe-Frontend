@@ -12,6 +12,11 @@ export function useShoppingList(
   return useQuery({ queryKey: queryKeys.shopping(weekStart), queryFn: () => shoppingApi.list(weekStart), enabled, staleTime });
 }
 
+/** Count for the 장보기 badges (home, 식단 tab). Idle for guests; shares the `shopping` key prefix so meal changes refresh it. */
+export function useShoppingSummary({ enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({ queryKey: queryKeys.shoppingSummary, queryFn: () => shoppingApi.summary(), enabled });
+}
+
 export function useSubstituteOptions(weekStart: ISODate, itemId: string | null) {
   return useQuery({
     queryKey: queryKeys.substitutes(weekStart, itemId ?? ""),

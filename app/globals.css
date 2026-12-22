@@ -10,7 +10,7 @@
  * Contrast: white on primary 6.45:1; lime on primary 4.60:1; muted on paper 4.9:1; warning/error text on their soft fill >= 4.5:1.
  * Type scale: 12/13/15/17/22/28, weights 400/500/700 (`font-semibold` = 700). Spacing: Tailwind's 4px grid.
  * Radii: card 16 (lg), control 12 (md), chip 10 (chip), tag/thumb 6 (sm), sheet 20 (xl). Depth: surface steps + hairlines;
- * the only shadow is `shadow-fab` on the centre ＋ button.
+ * shadows: `shadow-fab` on the centre ＋ button and `shadow-lift` on the cards that overlap a green field's curved edge (UI-008).
  */
 @theme {
   --color-*: initial;
@@ -84,6 +84,7 @@
   --radius-full: 9999px;
 
   --shadow-fab: 0 4px 12px rgb(29 34 27 / 0.18);
+  --shadow-lift: 0 6px 20px rgb(27 36 25 / 0.14);
   --ease-ui: cubic-bezier(0.2, 0, 0, 1);
 
   /* Active Medium Profile: Web App in Mobile Dimensions */

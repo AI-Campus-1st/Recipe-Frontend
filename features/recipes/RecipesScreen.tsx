@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronLeft, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/Button";
@@ -14,7 +14,6 @@ import { cn } from "@/lib/cn";
 import { errorMessage } from "@/lib/api/client";
 import { type Recipe } from "@/lib/api/contracts";
 import { recipeTitle } from "@/lib/format";
-import { AuthStatus } from "@/features/auth/AuthStatus";
 import { useRequireAuth } from "@/features/auth/hooks";
 import { useMySummary } from "@/features/my/hooks";
 import { useDeleteRecipe, useRecipes, useRetryRecipe } from "./hooks";
@@ -116,21 +115,21 @@ export function RecipesScreen({ mine = false }: RecipesScreenProps) {
 
   return (
     <>
-      <ScreenHeader
-        title={mine ? "내 레시피" : "탐색"}
-        trailing={
-          mine ? (
+      {mine ? (
+        <ScreenHeader
+          title="내 레시피"
+          trailing={
             <InternalLink href="/recipes/new" variant="ghost" size="sm" className="gap-1">
               <Plus className="size-5" aria-hidden />
               등록
             </InternalLink>
-          ) : (
-            <AuthStatus />
-          )
-        }
-      />
+          }
+        />
+      ) : (
+        <h1 className="sr-only">레시피 탐색</h1>
+      )}
 
-      <div className="sticky top-[var(--app-header-height)] z-20 bg-canvas">
+      <div className={cn("sticky z-20 bg-canvas", mine ? "top-[var(--app-header-height)]" : "top-0 pt-2")}>
         {mine && (
           <div role="tablist" aria-label="내 레시피 보기" className="mx-5 mt-2 mb-1 flex gap-1 rounded-md bg-surface-strong p-1">
             {[
@@ -154,7 +153,18 @@ export function RecipesScreen({ mine = false }: RecipesScreenProps) {
             ))}
           </div>
         )}
-        {!logsView && <div className="flex gap-2 px-5 py-1">
+        {!logsView && <div className={cn("flex gap-2 py-1", mine ? "px-5" : "pr-5 pl-1")}>
+          {/* 탐색 is opened from 홈 (UI-008): back returns there; the 홈 tab stays lit. */}
+          {!mine && (
+            <button
+              type="button"
+              aria-label="뒤로 가기"
+              onClick={() => router.push("/")}
+              className="flex size-11 shrink-0 items-center justify-center rounded-md text-ink hover:bg-surface-soft"
+            >
+              <ChevronLeft className="size-6" aria-hidden />
+            </button>
+          )}
           <div role="search" className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted" aria-hidden />
             <input

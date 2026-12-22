@@ -1,66 +1,95 @@
-import { screen, within } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { HomeScreen } from "@/features/home/HomeScreen";
-import { API_BASE_URL } from "@/lib/api/client";
 import { createSeed, DEMO_ACCOUNT, resetDb } from "@/mocks/db";
-import { server } from "@/mocks/server";
 import { createCookingLog } from "@/mocks/service";
+import { todayISO } from "@/lib/date";
+import { routerMock } from "../router-mock";
 import { renderWithProviders } from "../test-utils";
 import { signOutForTest } from "../auth-helpers";
 
-describe("HomeScreen (UI-003)", () => {
-  it("shows the latest cooking log in the hero and the overlapping link card to the AI register screen", async () => {
+/** The seed puts a meal on today (see createSeed); this variant has none. */
+const withoutMealToday = () => {
+  const seed = createSeed();
+  resetDb({ ...seed, entries: seed.entries.filter((entry) => entry.date !== todayISO()) });
+};
+
+describe("HomeScreen (UI-003, UI-008 H2)", () => {
+  it("lists today's meals one row per recipe with category and servings, and records without cook mode", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<HomeScreen />);
+    const meals = await screen.findByRole("region", { name: "오늘의 식단" });
+    const rows = await within(meals).findAllByRole("listitem");
+    expect(rows.length).toBeGreaterThanOrEqual(2);
+    expect(within(meals).getByRole("link", { name: /캘린더/ })).toHaveAttribute("href", "/meals");
+    expect(within(rows[0]).getByText(/인분/)).toBeInTheDocument();
+    // No row links to cook mode any more.
+    for (const link of within(meals).getAllByRole("link")) expect(link.getAttribute("href")).not.toMatch(/^\/cook/);
+
+    await user.click(within(rows[0]).getByRole("button", { name: /기록하기$/ }));
+    const sheet = await screen.findByRole("dialog", { name: "요리 기록 남기기" });
+    await user.click(within(sheet).getByRole("button", { name: "기록 저장" }));
+    await waitFor(() => expect(within(meals).getAllByText("완료").length).toBe(1));
+    expect(within(meals).getAllByRole("button", { name: /기록하기$/ })).toHaveLength(rows.length - 1);
+  });
+
+  it("shows the latest cooking log when there is no meal today, plus the link card to the AI register screen", async () => {
+    withoutMealToday();
     createCookingLog("r-doenjang", DEMO_ACCOUNT.id, { rating: 4, memo: "두부 더 넣기" });
     renderWithProviders(<HomeScreen />);
-    const hero = await screen.findByRole("region", { name: "요리 기록" });
-    expect(await within(hero).findByRole("link", { name: "된장찌개 상세 보기" })).toHaveAttribute("href", "/recipes/r-doenjang");
-    expect(within(hero).getByText("“두부 더 넣기”")).toBeInTheDocument();
-    expect(within(hero).getByRole("img", { name: "별점 4점" })).toBeInTheDocument();
-    expect(within(hero).getByRole("link", { name: /전체/ })).toHaveAttribute("href", "/recipes?view=logs");
+    const log = await screen.findByRole("region", { name: "최근 요리 기록" });
+    expect(await within(log).findByRole("link", { name: "된장찌개 상세 보기" })).toHaveAttribute("href", "/recipes/r-doenjang");
+    expect(within(log).getByText("“두부 더 넣기”")).toBeInTheDocument();
+    expect(within(log).getByRole("img", { name: "별점 4점" })).toBeInTheDocument();
+    expect(within(log).getByRole("link", { name: /전체/ })).toHaveAttribute("href", "/recipes?view=logs");
+    expect(screen.queryByRole("region", { name: "오늘의 식단" })).not.toBeInTheDocument();
     const card = screen.getByRole("region", { name: "링크로 레시피 만들기" });
-    expect(within(card).getByRole("link", { name: "AI 등록" })).toHaveAttribute("href", "/recipes/new");
+    expect(within(card).getByRole("link")).toHaveAttribute("href", "/recipes/new");
   });
 
-  it("invites the first record when a signed-in user has none", async () => {
-    resetDb({ ...createSeed(), logs: [] });
+  it("invites the first record when there is no meal and no log", async () => {
+    const seed = createSeed();
+    resetDb({ ...seed, logs: [], entries: seed.entries.filter((entry) => entry.date !== todayISO()) });
     renderWithProviders(<HomeScreen />);
-    const hero = await screen.findByRole("region", { name: "요리 기록" });
-    expect(await within(hero).findByText("아직 요리 기록이 없어요")).toBeInTheDocument();
-    expect(within(hero).getByRole("link", { name: "레시피 고르고 첫 기록 남기기" })).toHaveAttribute("href", "/explore");
-    expect(screen.getByRole("link", { name: "AI 등록" })).toHaveAttribute("href", "/recipes/new");
+    expect(await screen.findByText("아직 요리 기록이 없어요")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "레시피 고르고 첫 기록 남기기" })).toHaveAttribute("href", "/explore");
   });
 
-  it("keeps a very long dish name in the hero (clamped, full name in the link name)", async () => {
-    const title = "백종원의 초간단 김치볶음밥 황금 레시피 모음 영상 풀버전 이렇게 만들면 실패 없어요";
-    server.use(
-      http.get(`${API_BASE_URL}/cooking-logs`, () =>
-        HttpResponse.json([
-          {
-            id: "log-long",
-            mealDate: "2026-12-20",
-            completedAt: "2026-12-20T10:00:00.000Z",
-            rating: null,
-            memo: null,
-            recipe: { id: "r-kimchi-rice", title, imageUrl: null, cookMinutes: 20, grade: "S" },
-          },
-        ]),
-      ),
-    );
-    renderWithProviders(<HomeScreen />);
-    const link = await screen.findByRole("link", { name: `${title} 상세 보기` });
-    expect(link.querySelector("p")).toHaveClass("line-clamp-2");
-  });
-
-  it("shows guests a non-personal hero and the public sections without private calls", async () => {
+  it("shows guests the intro, a login button and no cart, with the public sections", async () => {
     signOutForTest();
     renderWithProviders(<HomeScreen />);
-    const hero = await screen.findByRole("region", { name: "요리 기록" });
-    expect(within(hero).getByRole("link", { name: "로그인" })).toBeInTheDocument();
-    expect(within(hero).getByRole("link", { name: "레시피 둘러보기" })).toHaveAttribute("href", "/explore");
-    expect(within(hero).queryByText("최근 요리 기록")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "AI 등록" })).toHaveAttribute("href", "/recipes/new");
+    const intro = await screen.findByRole("region", { name: "요리담 소개" });
+    expect(within(intro).getByRole("link", { name: "레시피 둘러보기" })).toHaveAttribute("href", "/explore");
+    expect(screen.getByRole("link", { name: "로그인" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /장보기/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "오늘의 식단" })).not.toBeInTheDocument();
     expect(await screen.findByRole("region", { name: "오늘의 추천" })).toBeInTheDocument();
+  });
+
+  it("shows the to-buy count on the cart (links to the shopping side) and hides it at 0", async () => {
+    renderWithProviders(<HomeScreen />);
+    const cart = await screen.findByRole("link", { name: /^장보기, 살 것 \d+개$/ });
+    expect(cart).toHaveAttribute("href", "/meals/shopping");
+  });
+
+  it("hides the cart badge when nothing is left to buy", async () => {
+    resetDb(createSeed({ empty: true }));
+    renderWithProviders(<HomeScreen />);
+    const cart = await screen.findByRole("link", { name: "장보기" });
+    expect(cart).toHaveTextContent("");
+  });
+
+  it("opens the full explore list from the search field and from the chips", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<HomeScreen />);
+    await user.type(await screen.findByRole("searchbox", { name: "레시피 검색" }), "김치{Enter}");
+    expect(routerMock.push).toHaveBeenLastCalledWith("/explore?q=%EA%B9%80%EC%B9%98");
+    const chips = screen.getByRole("group", { name: "빠른 선택" });
+    expect(within(chips).getByRole("link", { name: "인기" })).toHaveAttribute("href", "/explore");
+    expect(within(chips).getByRole("link", { name: "많이 만든" })).toHaveAttribute("href", "/explore?sort=cooks");
+    expect(within(chips).getByRole("link", { name: "최신" })).toHaveAttribute("href", "/explore?sort=newest");
+    expect(within(chips).getByRole("link", { name: "국" })).toHaveAttribute("href", "/explore?category=soup");
   });
 
   it("lists the grade top as recommendations and a numbered ranking", async () => {

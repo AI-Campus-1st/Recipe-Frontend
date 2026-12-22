@@ -17,7 +17,7 @@ export function useMealDetail(entryId: string) {
   return useQuery({ queryKey: queryKeys.meal(entryId), queryFn: () => mealPlansApi.detail(entryId) });
 }
 
-export function useTodayMeal({ enabled = true }: { enabled?: boolean } = {}) {
+export function useTodayMeals({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({ queryKey: queryKeys.today, queryFn: () => mealPlansApi.today(), enabled });
 }
 

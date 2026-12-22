@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { InternalLink } from "@/components/Link";
-import { ScreenHeader } from "@/components/ScreenHeader";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { WeeklyStatus } from "@/components/WeeklyStatus";
@@ -33,7 +32,6 @@ export function ShoppingScreen() {
 
   return (
     <>
-      <ScreenHeader title="장보기" />
       <div className="page-x flex flex-col gap-4 pt-4">
         <WeeklyStatus
           weekStart={nav.weekStart}
@@ -53,7 +51,7 @@ export function ShoppingScreen() {
             title="장보기 목록이 아직 없어요"
             description="식단을 확정하면 필요한 재료로 장보기 목록이 생성돼요."
             action={
-              <InternalLink href="/weekly" variant="primary">
+              <InternalLink href="/meals" variant="primary">
                 주간 식단 보기
               </InternalLink>
             }

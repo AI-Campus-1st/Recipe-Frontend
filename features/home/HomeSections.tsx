@@ -4,7 +4,7 @@ import { ChevronRight } from "lucide-react";
 import NextLink from "next/link";
 import type { ReactNode } from "react";
 import { GradePill } from "@/components/GradePill";
-import { InternalLink } from "@/components/Link";
+import { buttonClass } from "@/components/Button";
 import { RecipeImage } from "@/components/RecipeCard";
 import { ErrorState } from "@/components/States";
 import type { Recipe } from "@/lib/api/contracts";
@@ -18,17 +18,15 @@ export function LinkCard() {
   return (
     <section
       aria-label="링크로 레시피 만들기"
-      className="page-x relative z-10 -mt-10"
+      className="relative z-10 -mt-12 px-3"
     >
-      <div className="flex items-center justify-between gap-3 rounded-lg border border-hairline bg-surface p-4">
+      <NextLink href="/recipes/new" className="flex items-center justify-between gap-3 rounded-lg bg-surface p-4 shadow-lift">
         <div className="min-w-0">
           <h2 className="text-heading-md text-ink">링크로 레시피 만들기</h2>
           <p className="mt-1 text-body-md text-muted">YouTube · 만개의레시피 · Instagram</p>
         </div>
-        <InternalLink href="/recipes/new" variant="primary" className="shrink-0">
-          AI 등록
-        </InternalLink>
-      </div>
+        <span className={buttonClass("primary", "md", "shrink-0")}>AI 등록</span>
+      </NextLink>
     </section>
   );
 }
@@ -116,7 +114,7 @@ export function RankingList({ recipes, loading, error, onRetry }: { recipes?: Re
               <span aria-hidden className="w-6 shrink-0 text-center text-heading-md text-primary">
                 {index + 1}
               </span>
-              <RecipeImage src={recipe.imageUrl} alt={title} width={72} height={72} className="size-18 shrink-0 rounded-[8px]" />
+              <RecipeImage src={recipe.imageUrl} alt={title} width={72} height={72} className="size-18 shrink-0 rounded-md" />
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="truncate text-body-lg font-bold text-ink">{title}</span>
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted">

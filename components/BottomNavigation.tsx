@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Home, Plus, Search, User, type LucideIcon } from "lucide-react";
+import { BookOpen, CalendarDays, Home, Plus, User, type LucideIcon } from "lucide-react";
 import NextLink from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
@@ -14,13 +14,13 @@ interface NavItem {
   primary?: boolean;
 }
 
-/** `/weekly` and `/shopping` keep their URLs but are no longer tabs; MY is their entry point and stays highlighted there. */
+/** UI-008: 탐색 lives under 홈 (`/explore` keeps the 홈 tab lit); 식단 holds the calendar and the shopping list (the old `/weekly`, `/shopping` URLs redirect there). */
 const ITEMS: NavItem[] = [
-  { href: "/", label: "홈", icon: Home, match: (p) => p === "/" },
-  { href: "/explore", label: "탐색", icon: Search, match: (p) => p.startsWith("/explore") },
+  { href: "/", label: "홈", icon: Home, match: (p) => p === "/" || p.startsWith("/explore") },
+  { href: "/meals", label: "식단", icon: CalendarDays, match: (p) => p.startsWith("/meals") },
   { href: "/recipes/new", label: "등록", icon: Plus, match: (p) => p === "/recipes/new", primary: true },
   { href: "/recipes", label: "내 레시피", icon: BookOpen, match: (p) => p === "/recipes" },
-  { href: "/my", label: "MY", icon: User, match: (p) => p.startsWith("/my") || p.startsWith("/weekly") || p.startsWith("/shopping") },
+  { href: "/my", label: "MY", icon: User, match: (p) => p.startsWith("/my") },
 ];
 
 /** Screens that need the whole viewport (recipe detail, add, cooking, login/sign-up) have no tab bar. */

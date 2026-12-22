@@ -15,13 +15,12 @@ async function freshStart(page: Page, path: string) {
   await page.goto(`${path}${path.includes("?") ? "&" : "?"}scenario=default`);
 }
 
-test("five tabs with ＋ in the middle; weekly, shopping and cooking stay reachable by URL", async ({ page }) => {
+test("five tabs with ＋ in the middle; the old weekly and shopping URLs redirect into the 식단 tab", async ({ page }) => {
   await startSignedIn(page);
   await freshStart(page, "/");
   const nav = page.getByRole("navigation", { name: "주요 화면" });
-  await expect(nav.getByRole("link")).toHaveText(["홈", "탐색", "등록", "내 레시피", "MY"]);
+  await expect(nav.getByRole("link")).toHaveText(["홈", "식단", "등록", "내 레시피", "MY"]);
   await expect(nav.getByRole("link", { name: "홈" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByText("오늘의 메뉴를 불러오는 중")).toHaveCount(0);
   await shot(page, "01-nav-home");
 
   await nav.getByRole("link", { name: "등록" }).click();
@@ -29,13 +28,15 @@ test("five tabs with ＋ in the middle; weekly, shopping and cooking stay reacha
   await expect(page.getByRole("heading", { level: 2, name: /링크만 붙여넣으면/ })).toBeVisible();
   await expect(nav).toHaveCount(0);
 
-  for (const [path, heading] of [
-    ["/weekly", "주간 식단"],
-    ["/shopping", "장보기"],
+  for (const [path, target] of [
+    ["/weekly", /\/meals$/],
+    ["/shopping", /\/meals\/shopping$/],
   ] as const) {
     await page.goto(path);
-    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "주요 화면" })).toBeVisible();
+    await expect(page).toHaveURL(target);
+    await expect(page.getByRole("heading", { level: 1, name: "식단" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "식단 보기" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "주요 화면" }).getByRole("link", { name: "식단" })).toHaveAttribute("aria-current", "page");
   }
 });
 

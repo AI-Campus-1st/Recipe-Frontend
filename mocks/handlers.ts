@@ -187,7 +187,7 @@ export const handlers = [
     url("/meal-plans/entries/:id/complete"),
     route(({ params }) => HttpResponse.json(api.completeMeal(String(params.id)))),
   ),
-  http.get(url("/meals/today"), route(() => HttpResponse.json(api.getTodayMeal()))),
+  http.get(url("/meals/today"), route(() => HttpResponse.json(api.getTodayMeals()))),
   /* MEAL-001: manual day meal and completion undo */
   http.put(
     url("/meal-plans/days/:date"),
@@ -213,6 +213,7 @@ export const handlers = [
   ),
 
   /* Shopping list */
+  http.get(url("/shopping-lists/summary"), route(() => HttpResponse.json(api.getShoppingSummary()))),
   http.get(url("/shopping-lists/:weekStart"), route(({ params }) => HttpResponse.json(api.getShoppingList(String(params.weekStart))))),
   http.patch(
     url("/shopping-lists/:weekStart/items/:itemId"),

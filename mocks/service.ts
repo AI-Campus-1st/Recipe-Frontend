@@ -25,6 +25,8 @@ import type {
   SubstituteCandidate,
   SubstituteOptions,
   TodayMealResponse,
+  TodayMeals,
+  ShoppingSummary,
   Unit,
   WeeklyMealPlan,
 } from "@/lib/api/contracts";
@@ -804,6 +806,36 @@ export function getTodayMeal(): TodayMealResponse {
     meal: entry ? getMealDetail(entry.id) : null,
     hasSavedRecipes: db.recipes.some(isPlannable),
   };
+}
+
+/**
+ * `GET /meals/today` (calendar model): one item per recipe of today's meal. The mock still stores main + sides per entry,
+ * so each recipe becomes an item; an item is done once it has a cooking record for today (meal completion or a plain record).
+ */
+export function getTodayMeals(): TodayMeals {
+  const db = getDb();
+  const date = todayISO();
+  const entry = db.entries.find((e) => e.date === date);
+  const items = (entry ? [entry.mainRecipeId, ...entry.sideRecipeIds] : []).flatMap((recipeId) => {
+    const recipe = findRecipe(recipeId);
+    if (!entry || !recipe || recipe.isDelete) return [];
+    const log = db.logs.find((l) => l.recipeId === recipeId && l.mealDate === date && (l.userId ?? DEMO_ACCOUNT.id) === DEMO_ACCOUNT.id);
+    return [
+      {
+        id: `${entry.id}:${recipeId}`,
+        recipe: summary(recipe, recipeId),
+        category: recipe.category,
+        servings: entry.servings,
+        completedAt: log?.completedAt ?? entry.completedAt,
+      },
+    ];
+  });
+  return { date, items };
+}
+
+/** `GET /shopping-lists/summary`: the mock counts what is still to buy this week (the real range follows the backend). */
+export function getShoppingSummary(): ShoppingSummary {
+  return { neededCount: getShoppingList(todayISO()).neededCount };
 }
 
 /** Current completion log of a recipe in this meal; logs from before an undo keep an older completedAt. */

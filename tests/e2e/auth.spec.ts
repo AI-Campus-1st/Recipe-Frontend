@@ -23,10 +23,10 @@ test("guests browse the public list and detail; personal screens show a gate ins
   await expect(page.getByRole("heading", { level: 2, name: "제육볶음" })).toBeVisible();
 
   await page.goto("/weekly");
-  await expect(page).toHaveURL(/\/weekly$/);
+  await expect(page).toHaveURL(/\/meals$/);
   await expect(page.getByRole("heading", { level: 2, name: /로그인이 필요해요/ })).toBeVisible();
   await page.getByRole("link", { name: "로그인" }).click();
-  await expect(page).toHaveURL(/\/login\?next=%2Fweekly&reason=default$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Fmeals&reason=meals$/);
   await expect(page.getByRole("heading", { level: 1, name: "로그인" })).toBeVisible();
 
   // Home no longer redirects guests.
@@ -46,26 +46,26 @@ test("sign up → log out → log in (with return to the guarded page) → log o
   await expect(page.getByRole("link", { name: "첫 레시피 등록하기" })).toBeVisible();
   await page.getByRole("button", { name: "나중에 할게요" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("link", { name: "e2e_cook" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^장보기/ })).toBeVisible(); // the cart only shows when signed in
   await logoutFromMy(page);
   await expect(page.getByRole("link", { name: "로그인" })).toBeVisible();
 
   // The guarded route shows the gate, asks for login and returns after it.
   await page.goto("/shopping");
   await page.getByRole("link", { name: "로그인" }).click();
-  await expect(page).toHaveURL(/\/login\?next=%2Fshopping&reason=default$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Fmeals%2Fshopping&reason=meals$/);
   await page.getByLabel(/^아이디/).fill("e2e_cook");
   await page.getByLabel(/^비밀번호/).fill("wrong-password");
   await page.getByRole("button", { name: "로그인" }).click();
   await expect(page.getByRole("form", { name: "로그인" }).getByRole("alert")).toHaveText("아이디 또는 비밀번호가 올바르지 않아요.");
   await page.getByLabel(/^비밀번호/).fill("password123");
   await page.getByRole("button", { name: "로그인" }).click();
-  await expect(page).toHaveURL(/\/shopping$/);
-  await expect(page.getByRole("heading", { level: 1, name: "장보기" })).toBeVisible();
+  await expect(page).toHaveURL(/\/meals\/shopping$/);
+  await expect(page.getByRole("region", { name: "장보기 요약" })).toBeVisible();
 
   // The session survives a reload.
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1, name: "장보기" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "장보기 요약" })).toBeVisible();
 
   await logoutFromMy(page);
   await expect(page.getByRole("link", { name: "로그인" })).toBeVisible();
@@ -85,8 +85,8 @@ test("sign-up reports a taken username", async ({ page }) => {
 
 test("an expired access token is refreshed and the guarded screen still loads", async ({ page }) => {
   await startSignedIn(page, { expiresAt: Math.floor(Date.now() / 1000) - 60 });
-  await freshStart(page, "/weekly");
-  await expect(page.getByRole("heading", { level: 1, name: "주간 식단" })).toBeVisible();
+  await freshStart(page, "/meals");
+  await expect(page.getByRole("list", { name: "날짜별 식단" })).toBeVisible();
   // The renewed session replaces the expired one (the guarded screen renders while the refresh is in flight).
   await expect
     .poll(() => page.evaluate(() => JSON.parse(window.localStorage.getItem("recipe.auth.session") ?? "null")?.expiresAt ?? 0))
@@ -105,7 +105,7 @@ test("a rejected refresh token ends the session and shows the expired sheet", as
       }),
     );
   });
-  await freshStart(page, "/weekly");
+  await freshStart(page, "/meals");
   const sheet = page.getByRole("dialog", { name: "로그인이 만료됐어요" });
   await expect(sheet).toBeVisible();
   await sheet.getByRole("button", { name: "나중에" }).click();

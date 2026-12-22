@@ -10,7 +10,7 @@ import { followNavigation, routerMock } from "../router-mock";
 import { renderWithProviders } from "../test-utils";
 
 describe("MyScreen (UI-002)", () => {
-  it("shows the summary numbers and the 내 주방 links", async () => {
+  it("shows the summary numbers and the 요리 기록 link (식단·장보기 moved to the 식단 tab)", async () => {
     renderWithProviders(<MyScreen />);
     expect(screen.getByText(DEMO_ACCOUNT.username)).toBeInTheDocument();
     const stats = await screen.findByLabelText("내 활동 요약");
@@ -19,8 +19,8 @@ describe("MyScreen (UI-002)", () => {
     expect(within(stats).getByText("요리")).toBeInTheDocument();
     expect(within(stats).getByText("받은 추천")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "요리 기록" })).toHaveAttribute("href", "/recipes?view=logs");
-    expect(screen.getByRole("link", { name: "주간 식단" })).toHaveAttribute("href", "/weekly");
-    expect(screen.getByRole("link", { name: /^장보기/ })).toHaveAttribute("href", "/shopping");
+    expect(screen.queryByRole("link", { name: "주간 식단" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^장보기/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/비밀번호/)).not.toBeInTheDocument();
   });
 

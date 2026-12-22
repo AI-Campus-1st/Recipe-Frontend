@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Button } from "@/components/Button";
-import { ScreenHeader } from "@/components/ScreenHeader";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { WeeklyStatus } from "@/components/WeeklyStatus";
 import { errorMessage } from "@/lib/api/client";
@@ -28,7 +27,6 @@ export function WeeklyScreen() {
 
   return (
     <>
-      <ScreenHeader title="주간 식단" />
       <div className="page-x flex flex-col gap-4 pt-4">
         <WeeklyStatus
           weekStart={nav.weekStart}
