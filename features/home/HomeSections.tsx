@@ -3,7 +3,7 @@
 import { ChevronRight } from "lucide-react";
 import NextLink from "next/link";
 import type { ReactNode } from "react";
-import { GradeSeal } from "@/components/GradeSeal";
+import { GradePill } from "@/components/GradePill";
 import { InternalLink } from "@/components/Link";
 import { RecipeImage } from "@/components/RecipeCard";
 import { ErrorState } from "@/components/States";
@@ -78,14 +78,8 @@ export function RecommendedStrip({ recipes, loading, error, onRetry }: { recipes
             <NextLink href={RECIPE_ROUTES.detail(recipe.id)} className="block rounded-lg" aria-label={`${title} 상세 보기`}>
               <RecipeImage src={recipe.imageUrl} alt={title} width={320} height={180} className="aspect-video w-full rounded-lg" />
               <span className="mt-2 block truncate text-body-lg font-bold text-ink">{title}</span>
-              <span className="mt-1 flex items-center gap-1 text-caption text-muted">
-                {recipe.stats.grade ? (
-                  <>
-                    등급 <GradeSeal grade={recipe.stats.grade} />
-                  </>
-                ) : (
-                  "등급 집계 중"
-                )}
+              <span className="mt-2 block">
+                <GradePill grade={recipe.stats.grade} pendingLabel="등급 집계 중" />
               </span>
             </NextLink>
           </li>
@@ -126,11 +120,7 @@ export function RankingList({ recipes, loading, error, onRetry }: { recipes?: Re
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="truncate text-body-lg font-bold text-ink">{title}</span>
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted">
-                  {recipe.stats.grade && (
-                    <span className="inline-flex items-center gap-1">
-                      등급 <GradeSeal grade={recipe.stats.grade} />
-                    </span>
-                  )}
+                  {recipe.stats.grade && <GradePill grade={recipe.stats.grade} />}
                   <span>
                     {recipe.category ? `${CATEGORY_LABELS[recipe.category]} · ` : ""}
                     {formatMinutes(recipe.cookMinutes)}

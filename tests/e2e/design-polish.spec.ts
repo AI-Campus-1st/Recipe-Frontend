@@ -60,6 +60,11 @@ test("home, signed in with a cooking log: hero with the latest log, the link car
   expect(cardBox.y).toBeLessThan(heroBox.y + heroBox.height);
   expect(cardBox.y + cardBox.height).toBeGreaterThan(heroBox.y + heroBox.height);
   await expect(page.getByRole("region", { name: "인기 랭킹" }).getByRole("link").first()).toBeVisible();
+  // Grade badges are one pill: S lime on deep green, A deep green on soft green.
+  const sPill = page.getByRole("region", { name: "오늘의 추천" }).getByText("등급 S").first();
+  await expect(sPill).toHaveCSS("background-color", GREEN);
+  await expect(sPill).toHaveCSS("color", "rgb(127, 245, 24)");
+  await expect(page.getByRole("region", { name: "오늘의 추천" }).getByText("등급 A").first()).toHaveCSS("background-color", "rgb(232, 241, 223)");
   await shot(page, "01-home-with-log");
   await page.getByRole("region", { name: "링크로 레시피 만들기" }).getByRole("link", { name: "AI 등록" }).click();
   await expect(page).toHaveURL(/\/recipes\/new$/);

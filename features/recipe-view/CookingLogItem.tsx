@@ -1,6 +1,6 @@
 import { Star } from "lucide-react";
 import NextLink from "next/link";
-import { GradeSeal } from "@/components/GradeSeal";
+import { GradePill } from "@/components/GradePill";
 import { RecipeImage } from "@/components/RecipeCard";
 import type { CookingLogSummary, MyCookingLog } from "@/lib/api/contracts";
 import { formatDateWithWeekday } from "@/lib/date";
@@ -45,9 +45,7 @@ export function CookingLogItem({ log, recipe }: CookingLogItemProps) {
           <div className="mb-1 flex items-center gap-2">
             <h3 className="truncate text-body-lg font-semibold text-ink">{title}</h3>
             {recipe.grade && (
-              <span className="inline-flex shrink-0 items-center gap-1 text-caption text-muted">
-                등급 <GradeSeal grade={recipe.grade} />
-              </span>
+              <GradePill grade={recipe.grade} />
             )}
           </div>
           {details}
