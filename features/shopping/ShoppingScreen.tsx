@@ -227,15 +227,16 @@ function ItemRow({ item, onToggle, onSubstitute, pending }: { item: ShoppingItem
           <span className={cn("text-body-lg font-bold", item.checked ? "text-muted line-through" : "text-ink")}>{item.name}</span>
           {returned && <span className="rounded-sm bg-warning-soft px-2 py-1 text-badge text-warning">추가 필요</span>}
         </p>
-        {returned ? <ReturnedDetail item={item} /> : <p className="text-body-md text-muted">{meta}</p>}
-        {item.substituteFor.length > 0 && (
-          <p className="text-caption text-muted">{item.substituteFor.map((s) => `${s.originalName} 대체`).join(", ")}</p>
+        {returned ? (
+          <ReturnedDetail item={item} />
+        ) : (
+          <p className="text-body-md text-muted">
+            {meta}
+            {item.substituteFor.length > 0 && ` · ${item.substituteFor.map((s) => `${s.originalName} 대체`).join(", ")}`}
+            {item.hasSubstituteCandidates && !item.checked && <SubstituteLink name={item.name} onClick={onSubstitute} />}
+          </p>
         )}
-        {item.hasSubstituteCandidates && !item.checked && (
-          <button type="button" onClick={onSubstitute} aria-label={`${item.name} 대체 재료 보기`} className="min-h-8 text-body-md font-bold text-primary">
-            대체
-          </button>
-        )}
+
       </div>
       {!item.checked && (
         <a
@@ -250,6 +251,23 @@ function ItemRow({ item, onToggle, onSubstitute, pending }: { item: ShoppingItem
         </a>
       )}
     </li>
+  );
+}
+
+/** Small green link in the meta line; the invisible padding keeps a 44px touch target. */
+function SubstituteLink({ name, onClick }: { name: string; onClick: () => void }) {
+  return (
+    <>
+      {" · "}
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={`${name} 대체 재료 보기`}
+        className="relative font-bold text-primary before:absolute before:-inset-x-3 before:-inset-y-3.5 before:content-['']"
+      >
+        대체
+      </button>
+    </>
   );
 }
 

@@ -94,9 +94,9 @@ describe("ShoppingScreen (UI-010)", () => {
     const user = userEvent.setup();
     renderWithProviders(<ShoppingScreen />);
     await user.click(within(await row("버터")).getByRole("button", { name: "버터 대체 재료 보기" }));
-    const dialog = screen.getByRole("dialog", { name: "대체 관리" });
+    const dialog = screen.getByRole("dialog", { name: "버터 대체" });
     await user.click(await within(dialog).findByRole("radio", { name: /식용유/ }));
-    await user.click(within(dialog).getByRole("button", { name: "이 메뉴에 적용" }));
+    await user.click(within(dialog).getByRole("button", { name: /로 바꾸기/ }));
     const oil = await row("식용유");
     expect(within(oil).getByRole("link", { name: /쿠팡/ })).toHaveAttribute("href", "https://www.coupang.com/np/search?q=%EC%8B%9D%EC%9A%A9%EC%9C%A0");
   });
@@ -105,9 +105,9 @@ describe("ShoppingScreen (UI-010)", () => {
     const user = userEvent.setup();
     renderWithProviders(<ShoppingScreen />);
     await user.click(within(await row("생크림")).getByRole("button", { name: "생크림 대체 재료 보기" }));
-    const dialog = screen.getByRole("dialog", { name: "대체 관리" });
+    const dialog = screen.getByRole("dialog", { name: "생크림 대체" });
     await user.click(await within(dialog).findByRole("radio", { name: /무가당 두유/ }));
-    const apply = within(dialog).getByRole("button", { name: "이 메뉴에 적용" });
+    const apply = within(dialog).getByRole("button", { name: /로 바꾸기/ });
     expect(apply).toBeDisabled();
     await user.click(within(dialog).getByRole("checkbox", { name: /직접 확인하고 준비할게요/ }));
     expect(apply).toBeEnabled();

@@ -696,7 +696,8 @@ export function addMeals(date: string, request: Partial<AddMealsRequest>): MealD
   if (!Array.isArray(meals) || meals.length < 1 || meals.length > MEALS_PER_DAY_MAX) {
     throw invalid(`레시피는 1~${MEALS_PER_DAY_MAX}개를 보내 주세요.`, { meals: `레시피는 1~${MEALS_PER_DAY_MAX}개여야 합니다.` });
   }
-  if (meals.some((meal) => !isServings(meal?.servings))) throw invalid(SERVINGS_MESSAGE, { meals: SERVINGS_MESSAGE });
+  // The real API reports a bad servings value on `servings` (checked against Recipe-Backend PR #29), not on `meals`.
+  if (meals.some((meal) => !isServings(meal?.servings))) throw invalid(SERVINGS_MESSAGE, { servings: SERVINGS_MESSAGE });
   if (date < todayISO()) throw conflict(PAST_MESSAGE);
   const ids = meals.map((meal) => meal.recipeId);
   if (new Set(ids).size !== ids.length) throw invalid("같은 레시피를 한 번에 두 번 담을 수 없습니다.", { meals: "같은 레시피가 중복됐습니다." });

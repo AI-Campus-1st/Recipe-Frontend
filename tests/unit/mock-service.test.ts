@@ -62,7 +62,9 @@ describe("adding meals", () => {
   });
 
   it("validates servings and the 1–20 meals per request with 422", () => {
-    expect(errorOf(() => api.addMeals(future, { meals: [{ recipeId: "r-jeyuk", servings: 0 }] })).status).toBe(422);
+    const bad = errorOf(() => api.addMeals(future, { meals: [{ recipeId: "r-jeyuk", servings: 0 }] }));
+    expect(bad.status).toBe(422);
+    expect(bad.body.fieldErrors).toHaveProperty("servings");
     expect(errorOf(() => api.addMeals(future, { meals: [{ recipeId: "r-jeyuk", servings: 21 }] })).status).toBe(422);
     expect(errorOf(() => api.addMeals(future, { meals: [] })).status).toBe(422);
   });

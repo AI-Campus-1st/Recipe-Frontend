@@ -122,10 +122,10 @@ test("prepare ingredients and apply a substitute on the shopping list", async ({
 
   await expect(butter.getByRole("link", { name: /쿠팡/ })).toHaveAttribute("href", /coupang\.com\/np\/search\?q=%EB%B2%84%ED%84%B0/);
   await butter.getByRole("button", { name: "버터 대체 재료 보기" }).click();
-  const dialog = page.getByRole("dialog", { name: "대체 관리" });
+  const dialog = page.getByRole("dialog", { name: "버터 대체" });
   await dialog.getByRole("radio", { name: /식용유/ }).check();
-  await dialog.getByRole("button", { name: "이 메뉴에 적용" }).click();
-  await expect(page.getByText(/식용유\(으\)로 바꿨어요/)).toBeVisible();
+  await dialog.getByRole("button", { name: /로 바꾸기/ }).click();
+  await expect(page.getByText(/식용유로 바꿨어요/)).toBeVisible();
 
   const oil = page.getByRole("listitem").filter({ has: page.getByText("식용유", { exact: true }) });
   await expect(oil.getByText("버터 대체")).toBeVisible();

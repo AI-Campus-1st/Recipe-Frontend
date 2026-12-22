@@ -84,7 +84,7 @@ function Body({ open, date, existing, onClose, onDateChange, onExited }: AddMeal
         },
         onError: (err) => {
           // 409 (past day, already on the day) and 422 (`fieldErrors.meals`) stay on the sheet; the selection is kept.
-          setError(err instanceof ApiError ? (err.fieldErrors.meals ?? errorMessage(err)) : `추가하지 못했어요. ${errorMessage(err)}`);
+          setError(err instanceof ApiError ? (err.fieldErrors.meals ?? Object.values(err.fieldErrors)[0] ?? errorMessage(err)) : `추가하지 못했어요. ${errorMessage(err)}`);
         },
       },
     );
@@ -116,7 +116,8 @@ function Body({ open, date, existing, onClose, onDateChange, onExited }: AddMeal
         )
       }
     >
-      <div className="flex items-center justify-between gap-3 pb-3">
+      <div className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 items-center justify-between gap-3 pb-3">
         <p className="inline-flex items-center gap-2 text-heading-md text-ink">
           <CalendarDays className="size-5 text-muted" aria-hidden />
           {formatDateWithWeekday(date)}
@@ -136,7 +137,7 @@ function Body({ open, date, existing, onClose, onDateChange, onExited }: AddMeal
 
       {step === 1 ? (
         <>
-          <label className="relative block">
+          <label className="relative block shrink-0">
             <span className="sr-only">레시피 검색</span>
             <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted" aria-hidden />
             <input
@@ -147,7 +148,7 @@ function Body({ open, date, existing, onClose, onDateChange, onExited }: AddMeal
               className="h-12 w-full rounded-md border border-border-strong bg-surface pr-3 pl-10 text-body-lg text-ink outline-none placeholder:text-muted focus:border-secondary"
             />
           </label>
-          <div className="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1">
+          <div className="-mx-5 mt-3 flex shrink-0 gap-2 overflow-x-auto px-5 pb-1">
             <FilterChip selected={category === null} onClick={() => setCategory(null)}>
               전체
             </FilterChip>
@@ -159,7 +160,7 @@ function Body({ open, date, existing, onClose, onDateChange, onExited }: AddMeal
           </div>
 
           {leadId && suggestions.length > 0 && (
-            <div className="mt-3 rounded-lg bg-primary-soft p-4">
+            <div className="mt-3 shrink-0 rounded-lg bg-primary-soft p-4">
               <p className="text-body-md text-body">{recipeTitle(byId.get(leadId)?.title ?? null)}과 함께 만든 레시피</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {suggestions.map((side) => {
@@ -184,7 +185,7 @@ function Body({ open, date, existing, onClose, onDateChange, onExited }: AddMeal
             </div>
           )}
 
-          <div className="mt-2">
+          <div className="mt-2 min-h-0 flex-1 overflow-y-auto">
             {recipes.isPending ? (
               <LoadingState label="내 레시피를 불러오는 중" />
             ) : recipes.isError ? (
@@ -209,7 +210,7 @@ function Body({ open, date, existing, onClose, onDateChange, onExited }: AddMeal
             )}
           </div>
           {room < MEALS_PER_DAY_MAX && selected.length >= room && (
-            <p className="mt-2 text-caption text-muted">하루에는 레시피를 {MEALS_PER_DAY_MAX}개까지 담을 수 있어요.</p>
+            <p className="mt-2 shrink-0 text-caption text-muted">하루에는 레시피를 {MEALS_PER_DAY_MAX}개까지 담을 수 있어요.</p>
           )}
         </>
       ) : (
@@ -247,6 +248,7 @@ function Body({ open, date, existing, onClose, onDateChange, onExited }: AddMeal
           )}
         </>
       )}
+      </div>
     </Modal>
   );
 }

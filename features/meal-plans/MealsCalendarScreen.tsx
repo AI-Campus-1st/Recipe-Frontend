@@ -52,12 +52,7 @@ export function MealsCalendarScreen() {
   const header = (
     <div className="pt-5">
       <div className="flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-[40px] leading-none font-bold tracking-tight text-on-primary">{formatMonth(month)}</h2>
-          <p className="mt-2 text-body-md text-on-primary/80">
-            {month.slice(0, 4)} · 식단 {stats.days}일 · 레시피 {stats.recipes}개 · 완료 {stats.done}개
-          </p>
-        </div>
+        <h2 className="text-[40px] leading-none font-bold tracking-tight text-on-primary">{formatMonth(month)}</h2>
         <div className="flex shrink-0 gap-2">
           <button type="button" onClick={() => goTo(today.slice(0, 7))} className={navButton}>
             오늘
@@ -70,6 +65,9 @@ export function MealsCalendarScreen() {
           </button>
         </div>
       </div>
+      <p className="mt-2 text-body-md text-on-primary/80">
+        {month.slice(0, 4)} · 식단 {stats.days}일 · 레시피 {stats.recipes}개 · 완료 {stats.done}개
+      </p>
     </div>
   );
 

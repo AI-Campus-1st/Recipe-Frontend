@@ -53,7 +53,7 @@ export function BottomNavigation() {
               >
                 {item.primary ? (
                   <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-accent shadow-fab">
-                    <Icon className="size-5"  aria-hidden />
+                    <Icon className="size-6" strokeWidth={2.5} aria-hidden />
                   </span>
                 ) : (
                   <span
