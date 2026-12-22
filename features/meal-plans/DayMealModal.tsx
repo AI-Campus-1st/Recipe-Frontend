@@ -69,7 +69,7 @@ function DayMealModalBody({ target, onClose, open, onExited }: { target: DayMeal
               onClick={() => setChosenDate(value)}
               className={cn(
                 "flex min-h-11 flex-col items-center justify-center rounded-md border px-3 py-1 text-label disabled:cursor-not-allowed disabled:opacity-50",
-                pressed ? "border-secondary bg-primary-soft text-ink" : "border-hairline bg-canvas text-body",
+                pressed ? "border-secondary bg-primary-soft text-ink" : "border-hairline bg-surface text-body",
               )}
             >
               <span>{formatDateWithWeekday(value)}</span>
@@ -231,7 +231,7 @@ function DayMealForm({ date, entry, datePicker, onClose, open, onExited }: DayMe
           <h3 className="text-label text-muted">곁들임</h3>
           {sidesLoading ? (
             <p role="status" className="flex items-center gap-2 text-body-md text-muted">
-              <Loader2 className="size-4 animate-spin" aria-hidden />
+              <Loader2 className="size-5 animate-spin" aria-hidden />
               지정 곁들임을 불러오는 중
             </p>
           ) : rows.length === 0 ? (

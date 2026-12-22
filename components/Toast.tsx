@@ -85,9 +85,9 @@ function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
   return (
     <div
       role={toast.type === "error" ? "alert" : "status"}
-      className="pointer-events-auto flex items-start gap-3 rounded-md border border-hairline bg-canvas p-3 shadow-overlay"
+      className="pointer-events-auto flex items-start gap-3 rounded-md border border-hairline bg-surface p-3"
     >
-      <Icon className={cn("mt-0.5 size-5 shrink-0", iconColor[toast.type])} aria-hidden />
+      <Icon className={cn("mt-1 size-5 shrink-0", iconColor[toast.type])} aria-hidden />
       <p className="flex-1 text-body-md text-ink">{toast.message}</p>
       {toast.action && (
         <button

@@ -84,7 +84,7 @@ export function RecipeDetailScreen({ recipeId }: { recipeId: string }) {
         {isAuthenticated && <SideDishSection recipeId={data.id} editable={data.isMine} sides={sides} />}
       </RecipeView>
       <div aria-hidden className="h-24" />
-      <div className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[var(--app-max-width)] border-t border-hairline bg-canvas px-5 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
+      <div className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[var(--app-max-width)] border-t border-hairline bg-surface px-5 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
         <div className="flex gap-2">
           {source && (
             <ExternalLink href={source.href} variant="secondary" className="shrink-0 px-4">
@@ -93,7 +93,7 @@ export function RecipeDetailScreen({ recipeId }: { recipeId: string }) {
           )}
           <Button
             className="flex-1"
-            icon={<Check className="size-4" aria-hidden />}
+            icon={<Check className="size-5" aria-hidden />}
             onClick={() => requireAuth(() => setLogOpen(true), { reason: "cook", pending: { key: "cook" } })}
           >
             요리 완료 · 기록하기

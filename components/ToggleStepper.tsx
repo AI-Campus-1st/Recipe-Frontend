@@ -30,7 +30,7 @@ export function Toggle({ checked, onChange, label, disabled }: ToggleProps) {
       >
         <span
           className={cn(
-            "absolute size-5 rounded-full bg-canvas shadow-overlay transition-transform",
+            "absolute size-5 rounded-full bg-surface transition-transform",
             checked ? "translate-x-6" : "translate-x-1",
           )}
         />
@@ -62,7 +62,7 @@ export function Stepper({ value, onChange, label, min = 1, max = 20, disabled, u
         onClick={() => set(value - 1)}
         className="flex size-11 items-center justify-center rounded-full text-ink hover:bg-surface-soft disabled:cursor-not-allowed disabled:text-muted"
       >
-        <Minus className="size-4" aria-hidden />
+        <Minus className="size-5" aria-hidden />
       </button>
       <output aria-live="polite" className="min-w-12 text-center text-body-md text-ink">
         {value}
@@ -75,7 +75,7 @@ export function Stepper({ value, onChange, label, min = 1, max = 20, disabled, u
         onClick={() => set(value + 1)}
         className="flex size-11 items-center justify-center rounded-full text-ink hover:bg-surface-soft disabled:cursor-not-allowed disabled:text-muted"
       >
-        <Plus className="size-4" aria-hidden />
+        <Plus className="size-5" aria-hidden />
       </button>
     </div>
   );

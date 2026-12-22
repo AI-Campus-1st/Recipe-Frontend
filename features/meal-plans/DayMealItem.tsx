@@ -60,7 +60,7 @@ export function DayMealItem({ date, entry, onCreate, onEdit, onDelete, onUncompl
   const lockedHint = isPast ? "지난 날짜의 식단은 바꿀 수 없어요." : completed ? "완료 취소 후 수정할 수 있어요." : null;
 
   return (
-    <li className="rounded-md border border-hairline bg-canvas px-4 pb-4">
+    <li className="rounded-md border border-hairline bg-surface px-4 pb-4">
       <Accordion
         header={dateLabel}
         summary={

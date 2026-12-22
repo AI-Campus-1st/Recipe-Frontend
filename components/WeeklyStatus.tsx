@@ -24,7 +24,7 @@ export function WeeklyStatus({
   notice,
 }: WeeklyStatusProps) {
   return (
-    <section aria-label="주간 식단 상태" className="rounded-md border border-hairline bg-canvas p-4">
+    <section aria-label="주간 식단 상태" className="rounded-md border border-hairline bg-surface p-4">
       <p className="text-body-md font-semibold text-ink">{formatWeekRange(weekStart)}</p>
 
       <div className="mt-3 flex items-center gap-1">
@@ -34,7 +34,7 @@ export function WeeklyStatus({
           onClick={() => onChangeMonth(-1)}
           className="-ml-3 flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-soft"
         >
-          <ChevronLeft className="size-4" aria-hidden />
+          <ChevronLeft className="size-5" aria-hidden />
         </button>
         <span className="w-8 shrink-0 text-center text-label text-ink">{formatMonth(month)}</span>
         <ul
@@ -53,8 +53,8 @@ export function WeeklyStatus({
                   aria-current={selected ? "true" : undefined}
                   aria-label={`${index + 1}주차 ${start.getMonth() + 1}월 ${start.getDate()}일부터 ${end.getMonth() + 1}월 ${end.getDate()}일, ${week.hasMeals ? "식단 있음" : "식단 없음"}`}
                   className={cn(
-                    "flex min-h-11 min-w-10 flex-col items-center justify-center rounded-sm border px-1 py-1",
-                    selected ? "border-secondary bg-primary-soft text-ink" : "border-hairline text-body",
+                    "flex min-h-11 min-w-10 flex-col items-center justify-center rounded-chip border px-1 py-1",
+                    selected ? "border-primary bg-primary-soft text-ink" : "border-hairline text-body",
                   )}
                 >
                   <span className="text-badge">{index + 1}주</span>
@@ -76,7 +76,7 @@ export function WeeklyStatus({
           onClick={() => onChangeMonth(1)}
           className="-mr-3 flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-soft"
         >
-          <ChevronRight className="size-4" aria-hidden />
+          <ChevronRight className="size-5" aria-hidden />
         </button>
       </div>
       {notice && <div className="mt-3 rounded-sm bg-surface-soft px-3 py-2 text-caption text-body">{notice}</div>}

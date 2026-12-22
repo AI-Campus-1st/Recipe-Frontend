@@ -121,7 +121,7 @@ export function RecipesScreen({ mine = false }: RecipesScreenProps) {
         trailing={
           mine ? (
             <InternalLink href="/recipes/new" variant="ghost" size="sm" className="gap-1">
-              <Plus className="size-4" aria-hidden />
+              <Plus className="size-5" aria-hidden />
               등록
             </InternalLink>
           ) : (
@@ -132,7 +132,7 @@ export function RecipesScreen({ mine = false }: RecipesScreenProps) {
 
       <div className="sticky top-[var(--app-header-height)] z-20 bg-canvas">
         {mine && (
-          <div role="tablist" aria-label="내 레시피 보기" className="mx-5 mt-2 mb-1 flex gap-1 rounded-md bg-surface-soft p-1">
+          <div role="tablist" aria-label="내 레시피 보기" className="mx-5 mt-2 mb-1 flex gap-1 rounded-md bg-surface-strong p-1">
             {[
               { key: "recipes", label: "레시피", count: summary.data?.recipeCount, active: !logsView },
               { key: "logs", label: "요리 기록", count: summary.data?.cookingLogCount, active: logsView },
@@ -144,8 +144,8 @@ export function RecipesScreen({ mine = false }: RecipesScreenProps) {
                 aria-selected={active}
                 onClick={() => !active && navigate(key === "logs" ? "view=logs" : "")}
                 className={cn(
-                  "min-h-11 flex-1 rounded-sm text-label",
-                  active ? "bg-canvas font-semibold text-ink shadow-sm" : "text-muted",
+                  "min-h-11 flex-1 rounded-[8px] text-label",
+                  active ? "bg-surface font-semibold text-ink ring-1 ring-hairline" : "text-muted",
                 )}
               >
                 {label}
@@ -154,9 +154,9 @@ export function RecipesScreen({ mine = false }: RecipesScreenProps) {
             ))}
           </div>
         )}
-        {!logsView && <div className="flex gap-2 px-5 py-1.5">
+        {!logsView && <div className="flex gap-2 px-5 py-1">
           <div role="search" className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted" aria-hidden />
             <input
               type="search"
               aria-label="레시피 이름 검색"
@@ -165,7 +165,7 @@ export function RecipesScreen({ mine = false }: RecipesScreenProps) {
               onChange={(event) => setNameQuery(event.target.value)}
               maxLength={50}
               className={cn(
-                "min-h-11 w-full rounded-sm border border-border-strong bg-canvas pr-11 pl-9 text-body-lg text-ink placeholder:text-muted outline-none",
+                "min-h-11 w-full rounded-md border border-border-strong bg-surface pr-11 pl-9 text-body-lg text-ink placeholder:text-muted outline-none",
                 "focus:border-secondary focus:ring-2 focus:ring-primary-soft [&::-webkit-search-cancel-button]:hidden",
               )}
             />
@@ -186,7 +186,7 @@ export function RecipesScreen({ mine = false }: RecipesScreenProps) {
               aria-label="정렬"
               value={sort}
               onChange={(event) => update({ sort: event.target.value as typeof sort })}
-              className="min-h-11 shrink-0 rounded-sm border border-border-strong bg-canvas px-2 text-label text-ink outline-none focus:border-secondary focus:ring-2 focus:ring-primary-soft"
+              className="min-h-11 shrink-0 rounded-md border border-border-strong bg-surface px-2 text-label text-ink outline-none focus:border-secondary focus:ring-2 focus:ring-primary-soft"
             >
               {RECIPE_SORT_CHIPS.map((value) => (
                 <option key={value} value={value}>
@@ -200,12 +200,12 @@ export function RecipesScreen({ mine = false }: RecipesScreenProps) {
             aria-label={filterCount > 0 ? `필터, ${filterCount}개 적용` : "필터"}
             aria-haspopup="dialog"
             onClick={() => setFilterOpen(true)}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-sm border border-border-strong bg-canvas px-3 text-label text-ink"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-border-strong bg-surface px-3 text-label text-ink"
           >
-            <SlidersHorizontal className="size-4" aria-hidden />
+            <SlidersHorizontal className="size-5" aria-hidden />
             필터
             {filterCount > 0 && (
-              <span aria-hidden className="flex size-5 items-center justify-center rounded-full bg-primary text-badge text-on-primary">
+              <span aria-hidden className="flex size-5 items-center justify-center rounded-sm bg-primary text-badge text-accent">
                 {filterCount}
               </span>
             )}

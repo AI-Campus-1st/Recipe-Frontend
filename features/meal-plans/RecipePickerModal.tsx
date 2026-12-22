@@ -78,8 +78,8 @@ export function RecipePickerModal({ open, onClose, onExited, title, selectedIds,
                 aria-pressed={pressed}
                 onClick={() => setCategory(value)}
                 className={cn(
-                  "min-h-11 shrink-0 rounded-full border px-4 text-label",
-                  pressed ? "border-secondary bg-primary-soft text-ink" : "border-hairline bg-canvas text-body",
+                  "min-h-11 shrink-0 rounded-chip border px-4 text-label",
+                  pressed ? "border-secondary bg-primary-soft text-ink" : "border-hairline bg-surface text-body",
                 )}
               >
                 {value ? CATEGORY_LABELS[value] : "전체"}
@@ -90,7 +90,7 @@ export function RecipePickerModal({ open, onClose, onExited, title, selectedIds,
 
         <div className="flex gap-2">
           <div role="search" className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted" aria-hidden />
             <input
               type="search"
               aria-label="레시피 이름 검색"
@@ -99,7 +99,7 @@ export function RecipePickerModal({ open, onClose, onExited, title, selectedIds,
               onChange={(event) => setQuery(event.target.value)}
               maxLength={50}
               className={cn(
-                "min-h-11 w-full rounded-sm border border-border-strong bg-canvas pr-11 pl-9 text-body-lg text-ink placeholder:text-muted outline-none",
+                "min-h-11 w-full rounded-md border border-border-strong bg-surface pr-11 pl-9 text-body-lg text-ink placeholder:text-muted outline-none",
                 "focus:border-secondary focus:ring-2 focus:ring-primary-soft [&::-webkit-search-cancel-button]:hidden",
               )}
             />
@@ -118,7 +118,7 @@ export function RecipePickerModal({ open, onClose, onExited, title, selectedIds,
             aria-label="정렬"
             value={sort}
             onChange={(event) => setSort(event.target.value as RecipeSort)}
-            className="min-h-11 shrink-0 rounded-sm border border-border-strong bg-canvas px-2 text-label text-ink outline-none focus:border-secondary focus:ring-2 focus:ring-primary-soft"
+            className="min-h-11 shrink-0 rounded-md border border-border-strong bg-surface px-2 text-label text-ink outline-none focus:border-secondary focus:ring-2 focus:ring-primary-soft"
           >
             {RECIPE_SORTS.map((value) => (
               <option key={value} value={value}>
@@ -166,13 +166,13 @@ export function RecipePickerModal({ open, onClose, onExited, title, selectedIds,
                     onClick={() => onSelect(recipe)}
                     className="flex min-h-14 w-full items-center gap-3 py-2 text-left disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="truncate text-body-lg font-semibold text-ink">{recipeTitle(recipe.title)}</span>
                       <span className="flex flex-wrap items-center gap-x-2 text-caption text-muted">
                         {recipe.category && <span>{CATEGORY_LABELS[recipe.category]}</span>}
                         <span>{last ? `마지막 요리 ${formatShortDate(last)}` : "요리 기록 없음"}</span>
                         {rating !== null && (
-                          <span className="inline-flex items-center gap-0.5">
+                          <span className="inline-flex items-center gap-1">
                             <Star className="size-3 fill-current" aria-hidden />
                             <span aria-label={`평균 별점 ${rating.toFixed(1)}`}>{rating.toFixed(1)}</span>
                           </span>

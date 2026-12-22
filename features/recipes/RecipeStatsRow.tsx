@@ -7,9 +7,9 @@ import { recipeStatLabels } from "@/services/recipeStats";
 export function RecipeStatsRow({ recipeStats }: { recipeStats: RecipeStats }) {
   return (
     <ul aria-label="레시피 집계" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted">
-      <Stat icon={<Eye className="size-3.5" aria-hidden />} label={recipeStatLabels.view(recipeStats.viewCount)} text={`조회 ${recipeStats.viewCount}`} />
-      <Stat icon={<ThumbsUp className="size-3.5" aria-hidden />} label={recipeStatLabels.like(recipeStats.likeCount)} text={`추천 ${recipeStats.likeCount}`} />
-      <Stat icon={<ChefHat className="size-3.5" aria-hidden />} label={recipeStatLabels.cook(recipeStats.cookCount)} text={`요리 ${recipeStats.cookCount}`} />
+      <Stat icon={<Eye className="size-4" aria-hidden />} label={recipeStatLabels.view(recipeStats.viewCount)} text={`조회 ${recipeStats.viewCount}`} />
+      <Stat icon={<ThumbsUp className="size-4" aria-hidden />} label={recipeStatLabels.like(recipeStats.likeCount)} text={`추천 ${recipeStats.likeCount}`} />
+      <Stat icon={<ChefHat className="size-4" aria-hidden />} label={recipeStatLabels.cook(recipeStats.cookCount)} text={`요리 ${recipeStats.cookCount}`} />
     </ul>
   );
 }

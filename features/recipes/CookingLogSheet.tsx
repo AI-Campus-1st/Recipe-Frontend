@@ -89,7 +89,7 @@ function CookingLogSheetBody({ recipe, onClose, open, onExited }: { recipe: Reci
           hint={cookedOn ? formatDateWithWeekday(cookedOn) : undefined}
         />
         <fieldset>
-          <legend className="mb-1.5 text-label text-ink">
+          <legend className="mb-2 text-label text-ink">
             별점 <span className="text-caption text-muted">선택</span>
           </legend>
           <div className="flex" role="radiogroup" aria-label="별점">

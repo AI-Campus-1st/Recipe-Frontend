@@ -23,9 +23,9 @@ export function ScreenHeader({ title, eyebrow, back = false, trailing }: ScreenH
           type="button"
           aria-label="뒤로 가기"
           onClick={() => router.back()}
-          className="flex size-11 items-center justify-center rounded-full text-ink hover:bg-surface-soft"
+          className="flex size-11 items-center justify-center rounded-md text-ink hover:bg-surface-soft"
         >
-          <ChevronLeft className="size-6" aria-hidden />
+          <ChevronLeft className="size-5" aria-hidden />
         </button>
       )}
       <div className={back ? "min-w-0 flex-1" : "min-w-0 flex-1 pl-2"}>

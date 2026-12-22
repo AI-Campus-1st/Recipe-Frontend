@@ -51,6 +51,12 @@ export function formatDateWithWeekday(value: ISODate): string {
   return `${date.getMonth() + 1}월 ${date.getDate()}일 (${weekdayLabel(value)})`;
 }
 
+/** "10월 15일" */
+export function formatMonthDay(value: ISODate): string {
+  const date = parseISODate(value);
+  return `${date.getMonth() + 1}월 ${date.getDate()}일`;
+}
+
 /** "2026년 10월 15일 목요일" */
 export function formatFullDate(value: ISODate): string {
   const date = parseISODate(value);

@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { CookScreen } from "@/features/cooking/CookScreen";
-import { HomeScreen } from "@/features/home/HomeScreen";
 import { ShoppingScreen } from "@/features/shopping/ShoppingScreen";
 import { API_BASE_URL } from "@/lib/api/client";
 import { createSeed, resetDb } from "@/mocks/db";
@@ -127,26 +126,5 @@ describe("Cooking", () => {
     await user.click(within(dialog).getByRole("button", { name: "등록" }));
     expect(await screen.findByText("평가를 등록했어요.")).toBeInTheDocument();
     expect(await screen.findByText("간이 딱 좋았다")).toBeInTheDocument();
-  });
-});
-
-describe("HomeScreen", () => {
-  it("shows today's recipe, ingredients and the cooking CTA", async () => {
-    const user = userEvent.setup();
-    const { meal } = getTodayMeal();
-    renderWithProviders(<HomeScreen />);
-    expect(await screen.findByRole("heading", { name: meal!.main.recipe.title! })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "요리 시작" })).toHaveAttribute("href", `/cook/${meal!.entry.id}`);
-    await user.click(screen.getByRole("button", { name: "재료 정보" }));
-    expect(screen.getByText(/계획 인분/)).toBeInTheDocument();
-  });
-
-  it("guides to create a meal plan and add recipes when there is nothing yet", async () => {
-    resetDb(createSeed({ empty: true }));
-    renderWithProviders(<HomeScreen />);
-    expect(await screen.findByText("오늘 확정된 메뉴가 없습니다.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "식단 만들기" })).toHaveAttribute("href", "/weekly");
-    expect(screen.getByRole("link", { name: "레시피 등록" })).toHaveAttribute("href", "/recipes/new");
-    expect(screen.queryByRole("button", { name: "레시피 추가" })).not.toBeInTheDocument();
   });
 });

@@ -175,7 +175,7 @@ function CandidateOption({ candidate, selected, onSelect }: { candidate: Substit
     <label
       className={cn(
         "flex cursor-pointer gap-3 rounded-md border p-3",
-        selected ? "border-secondary bg-primary-soft" : "border-hairline bg-canvas",
+        selected ? "border-secondary bg-primary-soft" : "border-hairline bg-surface",
       )}
     >
       <input

@@ -5,10 +5,10 @@ import { cn } from "@/lib/cn";
 export type BadgeTone = "progress" | "success" | "warning" | "error" | "neutral";
 
 const tones: Record<BadgeTone, { className: string; icon: LucideIcon; spin?: boolean }> = {
-  progress: { className: "bg-surface-strong text-secondary", icon: Loader2, spin: true },
+  progress: { className: "bg-primary-soft text-primary", icon: Loader2, spin: true },
   success: { className: "bg-primary-soft text-success", icon: CheckCircle2 },
-  warning: { className: "bg-surface-soft text-warning ring-1 ring-inset ring-warning/40", icon: AlertTriangle },
-  error: { className: "bg-surface-soft text-error ring-1 ring-inset ring-error/40", icon: XCircle },
+  warning: { className: "bg-warning-soft text-warning", icon: AlertTriangle },
+  error: { className: "bg-error-soft text-error", icon: XCircle },
   neutral: { className: "bg-surface-soft text-body", icon: Clock },
 };
 
@@ -24,7 +24,7 @@ export function StatusBadge({ tone, children, className }: StatusBadgeProps) {
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-badge whitespace-nowrap",
+        "inline-flex shrink-0 items-center gap-1 rounded-sm px-2 py-1 text-badge whitespace-nowrap",
         toneClass,
         className,
       )}

@@ -75,7 +75,7 @@ export function RecipeView({
       <section aria-labelledby="steps-title">
         <h3 id="steps-title" className="mb-2 text-heading-sm text-ink">
           조리 순서
-          {stepsCaption && <span className="ml-1.5 text-caption font-normal text-muted">{stepsCaption}</span>}
+          {stepsCaption && <span className="ml-2 text-caption font-normal text-muted">{stepsCaption}</span>}
         </h3>
         {steps.length === 0 ? (
           <p className="text-body-md text-muted">등록된 조리 순서가 없어요.</p>
@@ -83,10 +83,10 @@ export function RecipeView({
           <ol className="flex flex-col gap-3">
             {steps.map((step, index) => (
               <li key={index} className="flex gap-3 text-body-lg text-body">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-label text-secondary">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-soft text-caption font-bold text-primary">
                   {index + 1}
                 </span>
-                <span className="pt-0.5">{step}</span>
+                <span>{step}</span>
               </li>
             ))}
           </ol>

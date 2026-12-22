@@ -165,7 +165,7 @@ export function Modal({ open, onClose, title, description, children, footer, bus
         tabIndex={-1}
         onAnimationEnd={onPanelAnimationEnd}
         className={cn(
-          "relative flex w-full max-w-[var(--app-max-width)] flex-col rounded-t-xl bg-canvas shadow-overlay outline-none motion-reduce:animate-none",
+          "relative flex w-full max-w-[var(--app-max-width)] flex-col rounded-t-xl bg-surface outline-none motion-reduce:animate-none",
           size === "tall" ? "h-[80dvh]" : "max-h-[90dvh]",
           closing ? "animate-modal-panel-out" : "animate-modal-panel-in",
         )}

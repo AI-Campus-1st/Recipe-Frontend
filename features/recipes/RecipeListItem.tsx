@@ -34,7 +34,7 @@ export function RecipeListItem({ recipe, highlighted, retrying, onOpen, onReview
 
   const summary = (
     <>
-      <RecipeImage src={recipe.imageUrl} alt={title} width={64} height={64} className="size-16 shrink-0 rounded-sm" />
+      <RecipeImage src={recipe.imageUrl} alt={title} width={72} height={72} className="size-18 shrink-0 rounded-[8px]" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <h3 className="truncate pr-9 text-body-lg font-semibold text-ink">{title}</h3>
         <div className="flex flex-wrap items-center gap-2">
@@ -68,9 +68,9 @@ export function RecipeListItem({ recipe, highlighted, retrying, onOpen, onReview
       id={`recipe-${recipe.id}`}
       aria-label={title}
       className={cn(
-        "rounded-md border bg-canvas p-4 transition-colors",
-        highlighted ? "border-secondary ring-2 ring-primary" : "border-hairline",
-        recipe.status === "needs_review" && owned && !highlighted && "border-warning/60 bg-surface-soft",
+        "rounded-lg border bg-surface p-2 transition-colors",
+        highlighted ? "border-primary ring-2 ring-primary" : "border-hairline",
+        recipe.status === "needs_review" && owned && !highlighted && "border-transparent bg-warning-soft",
       )}
     >
       <div className="relative">
@@ -91,22 +91,22 @@ export function RecipeListItem({ recipe, highlighted, retrying, onOpen, onReview
             type="button"
             aria-label={`${title} 삭제`}
             onClick={() => onDelete(recipe)}
-            className="absolute -top-2 -right-2 flex size-11 items-center justify-center rounded-full text-muted hover:bg-surface-soft hover:text-error"
+            className="absolute -top-2 -right-2 flex size-11 items-center justify-center rounded-md text-muted hover:bg-surface-soft hover:text-error"
           >
-            <Trash2 className="size-4" aria-hidden />
+            <Trash2 className="size-5" aria-hidden />
           </button>
         )}
       </div>
 
       {owned && recipe.status === "needs_review" && (
-        <div className="mt-3 flex">
+        <div className="mt-2 flex px-1 pb-1">
           <Button size="sm" className="flex-1" onClick={() => onReview(recipe)}>
             검토하고 저장하기
           </Button>
         </div>
       )}
       {owned && recipe.status === "failed" && (
-        <div className="mt-3 flex gap-2 [&>*]:flex-1">
+        <div className="mt-2 flex gap-2 px-1 pb-1 [&>*]:flex-1">
           <Button size="sm" variant="secondary" onClick={() => onRetry(recipe)} loading={retrying}>
             재시도
           </Button>
@@ -118,7 +118,7 @@ export function RecipeListItem({ recipe, highlighted, retrying, onOpen, onReview
 
       {recipe.cookingLogs.length > 0 && (
         <Accordion
-          className="mt-2 border-t border-hairline"
+          className="mx-1 mt-2 border-t border-hairline"
           compact
           header={<span className="text-label text-body">요리 기록 {recipe.cookingLogs.length}회</span>}
         >
