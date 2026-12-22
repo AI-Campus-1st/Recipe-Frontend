@@ -8,7 +8,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "요리담",
-  description: "저장한 레시피로 주간 식단과 장보기를 계획합니다.",
+  description: "링크로 레시피를 모으고, 요리한 기록을 남기고 나누는 레시피 관리·요리 기록 커뮤니티.",
   applicationName: "요리담",
   appleWebApp: { capable: true, title: "요리담", statusBarStyle: "default" },
   icons: {

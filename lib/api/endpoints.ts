@@ -14,6 +14,8 @@ import type {
   MealDetail,
   MealPlanEntry,
   MonthSummary,
+  MyCookingLog,
+  MySummary,
   Recipe,
   RecipeCreateRequest,
   RecipeLikeResponse,
@@ -74,6 +76,21 @@ export const recipesApi = {
   /** Cooking record without a meal (RECIPE-007). Same-day duplicates are allowed. */
   createCookingLog: (id: string, body: CookingLogCreateRequest) =>
     apiRequest<CookingLogSummary>(`/recipes/${enc(id)}/cooking-logs`, { method: "POST", body }),
+};
+
+/** Viewer's own cooking logs, newest first (meal_date desc, completed_at desc). No total: an empty page is the end. */
+export const cookingLogsApi = {
+  list: ({ limit, offset }: { limit?: number; offset?: number } = {}) => {
+    const query = new URLSearchParams();
+    if (limit !== undefined) query.set("limit", String(limit));
+    if (offset) query.set("offset", String(offset));
+    const text = query.toString();
+    return apiRequest<MyCookingLog[]>(`/cooking-logs${text ? `?${text}` : ""}`);
+  },
+};
+
+export const meApi = {
+  summary: () => apiRequest<MySummary>("/me/summary"),
 };
 
 export const sideDishesApi = {

@@ -4,6 +4,8 @@ import type {
   CompleteMealResponse,
   CookingLogCreateRequest,
   CookingLogSummary,
+  MyCookingLog,
+  MySummary,
   CookingRecipeView,
   ImportRecipeRequest,
   MealDetail,
@@ -520,6 +522,49 @@ export function createCookingLog(id: string, viewerId: string, { cookedOn, ratin
   reactionFor(id, viewerId).cooked = true;
   persist();
   return { id: log.id, mealDate, completedAt, rating: log.rating, memo: log.memo };
+}
+
+/**
+ * `GET /cooking-logs`: the viewer's logs (meal completions and meal-less records), meal_date desc then completed_at desc.
+ * Logs of deleted recipes are left out; same-day logs of one recipe stay separate rows. An empty page is the end.
+ */
+export function listMyCookingLogs(viewerId: string, { limit = 20, offset = 0 }: { limit?: number; offset?: number } = {}): MyCookingLog[] {
+  const db = getDb();
+  const priors = currentPriors();
+  return db.logs
+    .filter((log) => (log.userId ?? DEMO_ACCOUNT.id) === viewerId)
+    .flatMap((log) => {
+      const recipe = db.recipes.find((r) => r.id === log.recipeId);
+      return recipe && !recipe.isDelete ? [{ log, recipe }] : [];
+    })
+    .sort((a, b) => b.log.mealDate.localeCompare(a.log.mealDate) || b.log.completedAt.localeCompare(a.log.completedAt))
+    .slice(offset, offset + limit)
+    .map(({ log, recipe }) => ({
+      id: log.id,
+      mealDate: log.mealDate,
+      completedAt: log.completedAt,
+      rating: log.rating,
+      memo: log.memo,
+      recipe: {
+        id: recipe.id,
+        title: recipe.title,
+        imageUrl: recipe.imageUrl,
+        cookMinutes: recipe.cookMinutes,
+        grade: toRecipe(recipe, viewerId, priors).stats.grade,
+      },
+    }));
+}
+
+/** `GET /me/summary`: own saved recipes, own cooking logs, likes on the viewer's recipes. */
+export function getMySummary(viewerId: string): MySummary {
+  const db = getDb();
+  const priors = currentPriors();
+  const own = db.recipes.filter((r) => r.ownerId === viewerId && !r.isDelete);
+  return {
+    recipeCount: own.filter((r) => r.status === "saved").length,
+    cookingLogCount: listMyCookingLogs(viewerId, { limit: Number.MAX_SAFE_INTEGER }).length,
+    receivedLikeCount: own.reduce((sum, r) => sum + toRecipe(r, viewerId, priors).stats.likeCount, 0),
+  };
 }
 
 /* ---------- Side dishes (F-04) ---------- */

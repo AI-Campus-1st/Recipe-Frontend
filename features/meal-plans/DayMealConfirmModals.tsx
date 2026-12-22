@@ -101,7 +101,7 @@ function UncompleteMealBody({ entry, onClose, open, onExited }: { entry: MealPla
       title="요리 완료 취소"
       description={
         <>
-          <strong className="text-ink">{dateLabel}</strong> 식단의 요리 완료를 취소할까요? 이 식단의 조리 기록이 지워지고, 취소한 뒤에
+          <strong className="text-ink">{dateLabel}</strong> 식단의 요리 완료를 취소할까요? 이 식단의 요리 기록이 지워지고, 취소한 뒤에
           수정하거나 삭제할 수 있어요.
         </>
       }

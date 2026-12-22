@@ -63,7 +63,7 @@ export function RecipeView({
   return (
     <article className="page-x flex flex-col gap-6 pt-4">
       <section aria-label="레시피 요약">
-        <RecipeImage src={recipe.imageUrl} alt={title} width={640} height={400} priority className="aspect-[16/10] w-full rounded-lg" />
+        <RecipeImage src={recipe.imageUrl} alt={title} width={640} height={400} priority className={recipe.imageUrl ? "aspect-[16/10] w-full rounded-lg" : "h-24 w-full rounded-lg"} />
         <h2 className="mt-4 text-heading-lg text-ink">{title}</h2>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <StatusBadge tone="neutral">{formatMinutes(recipe.cookMinutes)}</StatusBadge>

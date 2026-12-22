@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { useId, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
 interface FieldProps {
@@ -31,24 +32,44 @@ export const fieldClass = (error?: string | null) =>
     error ? "border-error" : "border-border-strong",
   );
 
-type TextInputProps = FieldProps & Omit<InputHTMLAttributes<HTMLInputElement>, "required">;
+type TextInputProps = FieldProps &
+  Omit<InputHTMLAttributes<HTMLInputElement>, "required"> & {
+    /** `type="password"` only: adds a 보기/숨기기 toggle inside the field. */
+    revealable?: boolean;
+  };
 
-export function TextInput({ label, required, hint, error, labelAddon, className, id: idProp, ...rest }: TextInputProps) {
+export function TextInput({ label, required, hint, error, labelAddon, className, id: idProp, revealable, type, ...rest }: TextInputProps) {
   const autoId = useId();
+  const [revealed, setRevealed] = useState(false);
+  const reveal = revealable && type === "password";
   const id = idProp ?? autoId;
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   return (
     <div className={className}>
       <FieldLabel id={id} label={label} required={required} addon={labelAddon} />
-      <input
-        id={id}
-        aria-required={required || undefined}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={cn(hint ? hintId : undefined, error ? errorId : undefined) || undefined}
-        className={cn(fieldClass(error), "min-h-11")}
-        {...rest}
-      />
+      <div className="relative">
+        <input
+          id={id}
+          type={reveal && revealed ? "text" : type}
+          aria-required={required || undefined}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={cn(hint ? hintId : undefined, error ? errorId : undefined) || undefined}
+          className={cn(fieldClass(error), "min-h-11", reveal && "pr-12")}
+          {...rest}
+        />
+        {reveal && (
+          <button
+            type="button"
+            aria-label={revealed ? "숨기기" : "보기"}
+            aria-pressed={revealed}
+            onClick={() => setRevealed((value) => !value)}
+            className="absolute top-0 right-0 flex size-11 items-center justify-center text-muted"
+          >
+            {revealed ? <EyeOff className="size-5" aria-hidden /> : <Eye className="size-5" aria-hidden />}
+          </button>
+        )}
+      </div>
       {hint && !error && (
         <p id={hintId} className="mt-1 text-caption text-muted">
           {hint}

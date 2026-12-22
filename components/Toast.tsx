@@ -92,7 +92,7 @@ function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
       {toast.action && (
         <button
           type="button"
-          className="min-h-8 shrink-0 rounded-sm px-2 text-label text-secondary hover:bg-surface-soft"
+          className="min-h-11 shrink-0 rounded-sm px-2 text-label text-secondary hover:bg-surface-soft"
           onClick={() => {
             toast.action?.onClick();
             onDismiss();
@@ -105,7 +105,7 @@ function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
         type="button"
         aria-label="알림 닫기"
         onClick={onDismiss}
-        className="-m-1 flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-soft"
+        className="-m-2 flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-soft"
       >
         <X className="size-4" aria-hidden />
       </button>

@@ -97,7 +97,23 @@ describe("SignupScreen", () => {
     await user.type(screen.getByLabelText(/^비밀번호 확인/), "password123");
     await user.click(screen.getByRole("button", { name: "가입하기" }));
     await waitFor(() => expect(getAuthSession()?.user.username).toBe("new_cook"));
-    await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith("/"));
+    // The onboarding card stays up instead of redirecting at once.
+    expect(await screen.findByRole("link", { name: "첫 레시피 등록하기" })).toHaveAttribute("href", "/recipes/new");
+    expect(routerMock.replace).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "나중에 할게요" }));
+    expect(routerMock.replace).toHaveBeenCalledWith("/");
+  });
+
+  it("toggles the password between hidden and visible", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<SignupScreen />);
+    const password = screen.getByLabelText(/^비밀번호(?! 확인)/);
+    expect(password).toHaveAttribute("type", "password");
+    const [toggle] = screen.getAllByRole("button", { name: "보기" });
+    await user.click(toggle);
+    expect(password).toHaveAttribute("type", "text");
+    await user.click(screen.getAllByRole("button", { name: "숨기기" })[0]);
+    expect(password).toHaveAttribute("type", "password");
   });
 });
 
@@ -130,17 +146,15 @@ describe("AuthGuard", () => {
 });
 
 describe("AuthStatus", () => {
-  it("offers 로그인 to guests, and 로그아웃 with the username when signed in", async () => {
-    const user = userEvent.setup();
+  it("offers 로그인 to guests, and the username linking to MY (no logout here) when signed in", () => {
     const view = renderWithProviders(<AuthStatus />);
     expect(screen.getByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login?next=%2Fweekly");
     view.unmount();
 
     signInAsDemo();
     renderWithProviders(<AuthStatus />);
-    expect(screen.getByText(DEMO_ACCOUNT.username)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "로그아웃" }));
-    await waitFor(() => expect(getAuthSession()).toBeNull());
+    expect(screen.getByRole("link", { name: DEMO_ACCOUNT.username })).toHaveAttribute("href", "/my");
+    expect(screen.queryByRole("button", { name: "로그아웃" })).not.toBeInTheDocument();
   });
 });
 

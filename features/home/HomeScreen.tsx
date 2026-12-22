@@ -53,7 +53,7 @@ export function HomeScreen() {
       {meal && (
         <BottomActionBar>
           <InternalLink href={cookHref(meal.entry.id)} variant="primary" size="lg">
-            조리 시작
+            요리 시작
           </InternalLink>
         </BottomActionBar>
       )}

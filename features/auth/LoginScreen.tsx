@@ -61,6 +61,7 @@ export function LoginScreen() {
         label="비밀번호"
         required
         type="password"
+        revealable
         autoComplete="current-password"
         value={password}
         onChange={(event) => setPassword(event.target.value)}

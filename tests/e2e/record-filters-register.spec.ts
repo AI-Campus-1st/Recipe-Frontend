@@ -102,6 +102,6 @@ test("내 레시피: one control row with search, sort and filter; no floating a
   await expect(page.getByRole("button", { name: "레시피 추가" })).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "정렬" })).toBeVisible();
   const row = await page.getByRole("searchbox", { name: "레시피 이름 검색" }).boundingBox();
-  expect(row!.y + row!.height).toBeLessThanOrEqual(160);
+  expect(row!.y + row!.height).toBeLessThanOrEqual(180); // 160 + the 레시피 | 요리 기록 segment above the row (UI-004)
   await shot(page, "11-myrecipes-filter-row");
 });

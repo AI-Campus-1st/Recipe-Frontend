@@ -18,7 +18,7 @@ export function applyRecipeLike(recipe: Recipe, liked: boolean): Recipe {
 export const recipeStatLabels = {
   view: (count: number) => `조회 ${count}회`,
   like: (count: number) => `추천 ${count}개`,
-  cook: (count: number) => `조리 ${count}회`,
+  cook: (count: number) => `요리 ${count}회`,
 };
 
 /** `등급 A (점수 72.5)`, or `등급 집계 중`. */

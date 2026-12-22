@@ -120,7 +120,7 @@ export function RecipeListItem({ recipe, highlighted, retrying, onOpen, onReview
         <Accordion
           className="mt-2 border-t border-hairline"
           compact
-          header={<span className="text-label text-body">조리 기록 {recipe.cookingLogs.length}회</span>}
+          header={<span className="text-label text-body">요리 기록 {recipe.cookingLogs.length}회</span>}
         >
           <ul className="flex flex-col gap-2 pb-1">
             {recipe.cookingLogs.map((log) => (

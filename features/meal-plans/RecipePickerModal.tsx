@@ -135,10 +135,10 @@ export function RecipePickerModal({ open, onClose, onExited, title, selectedIds,
         ) : saved.length === 0 ? (
           <EmptyState
             title="저장된 레시피가 없어요"
-            description="레시피를 추가하면 식단에 넣을 수 있어요."
+            description="레시피를 등록하면 식단에 넣을 수 있어요."
             action={
               <NextLink href="/recipes" className={buttonClass("primary", "md")}>
-                레시피 추가하러 가기
+                레시피 등록하러 가기
               </NextLink>
             }
           />
@@ -170,7 +170,7 @@ export function RecipePickerModal({ open, onClose, onExited, title, selectedIds,
                       <span className="truncate text-body-lg font-semibold text-ink">{recipeTitle(recipe.title)}</span>
                       <span className="flex flex-wrap items-center gap-x-2 text-caption text-muted">
                         {recipe.category && <span>{CATEGORY_LABELS[recipe.category]}</span>}
-                        <span>{last ? `마지막 조리 ${formatShortDate(last)}` : "조리 기록 없음"}</span>
+                        <span>{last ? `마지막 요리 ${formatShortDate(last)}` : "요리 기록 없음"}</span>
                         {rating !== null && (
                           <span className="inline-flex items-center gap-0.5">
                             <Star className="size-3 fill-current" aria-hidden />

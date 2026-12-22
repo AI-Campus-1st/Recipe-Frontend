@@ -28,7 +28,7 @@ export function useTodayMeal() {
 function useInvalidatePlans() {
   const queryClient = useQueryClient();
   return () => {
-    for (const queryKey of [queryKeys.mealPlansAll, queryKeys.shoppingAll, queryKeys.today, queryKeys.mealAll, queryKeys.recipesAll]) {
+    for (const queryKey of [queryKeys.mealPlansAll, queryKeys.shoppingAll, queryKeys.today, queryKeys.mealAll, queryKeys.recipesAll, queryKeys.mySummary, queryKeys.cookingLogs]) {
       void queryClient.invalidateQueries({ queryKey });
     }
   };
