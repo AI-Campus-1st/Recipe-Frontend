@@ -10,6 +10,7 @@ import { useToast } from "@/components/Toast";
 import { ApiError, errorMessage } from "@/lib/api/client";
 import { RECIPE_CATEGORIES, type RecipeCategory, type Unit } from "@/lib/api/contracts";
 import { cn } from "@/lib/cn";
+import { useAuth } from "@/features/auth/hooks";
 import { useCreateRecipe, useUnits } from "./hooks";
 import { CATEGORY_LABELS } from "./labels";
 import {
@@ -38,7 +39,9 @@ export function ManualRecipeModal({ open, onClose, onExited }: ManualRecipeModal
   const router = useRouter();
   const toast = useToast();
   const createRecipe = useCreateRecipe();
-  const units = useUnits();
+  // `GET /units` needs an account, and the closed modal stays mounted on the guest-visible register screen.
+  const { isAuthenticated } = useAuth();
+  const units = useUnits({ enabled: open && isAuthenticated });
   const formRef = useRef<HTMLFormElement>(null);
   const [form, setForm] = useState<ManualRecipeForm>(emptyManualRecipeForm);
   const [errors, setErrors] = useState<ManualRecipeErrors>({});
