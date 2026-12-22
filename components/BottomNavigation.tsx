@@ -52,14 +52,14 @@ export function BottomNavigation() {
                 )}
               >
                 {item.primary ? (
-                  <span className="flex size-12 items-center justify-center rounded-full bg-primary text-on-primary shadow-overlay">
-                    <Icon className="size-6" strokeWidth={2.25} aria-hidden />
+                  <span className="flex size-12 items-center justify-center rounded-full bg-primary text-accent shadow-overlay">
+                    <Icon className="size-6" strokeWidth={2.5} aria-hidden />
                   </span>
                 ) : (
                   <Icon className={cn("size-6", active && "text-secondary")} strokeWidth={active ? 2.25 : 1.75} aria-hidden />
                 )}
                 <span>{item.label}</span>
-                {active && !item.primary && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-primary" aria-hidden />}
+                {active && !item.primary && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-accent" aria-hidden />}
               </NextLink>
             </li>
           );
