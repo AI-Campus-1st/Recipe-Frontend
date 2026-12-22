@@ -17,6 +17,7 @@ export function CookingLogItem({ log }: { log: CookingLogSummary }) {
         )}
       </div>
       {log.memo && <p className="mt-1 text-body">{log.memo}</p>}
+      {!hasReview(log) && <p className="mt-1 text-caption text-muted">요리 완료</p>}
     </li>
   );
 }

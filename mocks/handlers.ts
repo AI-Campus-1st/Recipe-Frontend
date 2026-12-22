@@ -2,6 +2,7 @@ import { delay, http, HttpResponse, type HttpResponseResolver } from "msw";
 import type {
   ApplySubstituteRequest,
   AuthCredentials,
+  CookingLogCreateRequest,
   CookingReviewRequest,
   ImportRecipeRequest,
   RecipeCategory,
@@ -136,13 +137,14 @@ export const handlers = [
     url("/recipes/:id/like"),
     route(({ params, request }) => HttpResponse.json(api.setRecipeLike(String(params.id), requireViewerId(request), false))),
   ),
-  http.put(
-    url("/recipes/:id/cook"),
-    route(({ params, request }) => HttpResponse.json(api.setRecipeCook(String(params.id), requireViewerId(request), true))),
-  ),
-  http.delete(
-    url("/recipes/:id/cook"),
-    route(({ params, request }) => HttpResponse.json(api.setRecipeCook(String(params.id), requireViewerId(request), false))),
+  /* RECIPE-007: cooking record without a meal (devsosin/Recipe-Backend#26) */
+  http.post(
+    url("/recipes/:id/cooking-logs"),
+    route(async ({ params, request }) =>
+      HttpResponse.json(api.createCookingLog(String(params.id), requireViewerId(request), await body<CookingLogCreateRequest>(request)), {
+        status: 201,
+      }),
+    ),
   ),
 
   /* Side dishes */

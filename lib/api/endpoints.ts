@@ -6,6 +6,7 @@ import type {
   AuthSession,
   AuthUser,
   CompleteMealResponse,
+  CookingLogCreateRequest,
   CookingLogSummary,
   CookingReviewRequest,
   ImportRecipeRequest,
@@ -14,7 +15,6 @@ import type {
   MealPlanEntry,
   MonthSummary,
   Recipe,
-  RecipeCookResponse,
   RecipeCreateRequest,
   RecipeLikeResponse,
   RecipeListParams,
@@ -71,8 +71,9 @@ export const recipesApi = {
   recordView: (id: string) => apiRequest<void>(`/recipes/${enc(id)}/views`, { method: "POST" }),
   like: (id: string) => apiRequest<RecipeLikeResponse>(`/recipes/${enc(id)}/like`, { method: "PUT" }),
   unlike: (id: string) => apiRequest<RecipeLikeResponse>(`/recipes/${enc(id)}/like`, { method: "DELETE" }),
-  cook: (id: string) => apiRequest<RecipeCookResponse>(`/recipes/${enc(id)}/cook`, { method: "PUT" }),
-  uncook: (id: string) => apiRequest<RecipeCookResponse>(`/recipes/${enc(id)}/cook`, { method: "DELETE" }),
+  /** Cooking record without a meal (RECIPE-007). Same-day duplicates are allowed. */
+  createCookingLog: (id: string, body: CookingLogCreateRequest) =>
+    apiRequest<CookingLogSummary>(`/recipes/${enc(id)}/cooking-logs`, { method: "POST", body }),
 };
 
 export const sideDishesApi = {

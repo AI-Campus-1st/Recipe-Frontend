@@ -44,7 +44,10 @@ export interface DbEntry {
 
 export interface DbLog {
   id: string;
-  entryId: string;
+  /** `null` for a record made on the recipe without a meal (RECIPE-007). */
+  entryId: string | null;
+  /** Author of a meal-less record; meal logs belong to the single-tenant demo account. */
+  userId?: string;
   recipeId: string;
   mealDate: string;
   completedAt: string;
