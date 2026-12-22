@@ -34,7 +34,7 @@ export function RecipeListItem({ recipe, highlighted, retrying, onOpen, onReview
 
   const summary = (
     <>
-      <RecipeImage src={recipe.imageUrl} alt={title} className="size-16 shrink-0 rounded-sm" />
+      <RecipeImage src={recipe.imageUrl} alt={title} width={64} height={64} className="size-16 shrink-0 rounded-sm" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <h3 className="truncate pr-9 text-body-lg font-semibold text-ink">{title}</h3>
         <div className="flex flex-wrap items-center gap-2">
