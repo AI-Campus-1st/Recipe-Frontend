@@ -31,3 +31,9 @@ Thumbs.db
 .claude/settings.local.json
 
 .vercel
+
+# Screenshots are never committed; Markdown and HTML here stay tracked
+docs/refs/**/*.[pP][nN][gG]
+docs/refs/**/*.[jJ][pP][gG]
+docs/refs/**/*.[jJ][pP][eE][gG]
+docs/refs/**/*.[wW][eE][bB][pP]
