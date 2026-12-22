@@ -1,13 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/Button";
 import { Modal } from "@/components/Modal";
 import { TextInput } from "@/components/TextInput";
 import { useToast } from "@/components/Toast";
 import { Tooltip } from "@/components/Tooltip";
 import { ApiError, errorMessage } from "@/lib/api/client";
+import { clearDraft, readDraft, saveDraft } from "@/lib/auth/prompts";
 import type { DuplicateRecipeDetails } from "@/lib/api/contracts";
 import { recipeTitle } from "@/lib/format";
 import { useImportRecipe } from "./hooks";
@@ -20,19 +21,26 @@ interface AddRecipeModalProps {
 }
 
 const FORM_ID = "add-recipe-form";
+/** Typed values survive a forced re-login (session expiry) in this tab; cleared on cancel and after a successful add. */
+const DRAFT_NAME = "add-recipe";
 
 export function AddRecipeModal({ open, onClose }: AddRecipeModalProps) {
   const router = useRouter();
   const toast = useToast();
   const importRecipe = useImportRecipe();
-  const [url, setUrl] = useState("");
-  const [title, setTitle] = useState("");
+  const [url, setUrl] = useState(() => readDraft(DRAFT_NAME)?.url ?? "");
+  const [title, setTitle] = useState(() => readDraft(DRAFT_NAME)?.title ?? "");
   const [urlError, setUrlError] = useState<string | null>(null);
   const [duplicate, setDuplicate] = useState<DuplicateRecipeDetails["existingRecipe"] | null>(null);
   /** `직접 입력` swaps this URL modal for the manual input modal (RECIPE-001). */
   const [mode, setMode] = useState<"url" | "manual">("url");
 
+  useEffect(() => {
+    if (open && (url || title)) saveDraft(DRAFT_NAME, { url, title });
+  }, [open, url, title]);
+
   const reset = () => {
+    clearDraft(DRAFT_NAME);
     setUrl("");
     setTitle("");
     setUrlError(null);

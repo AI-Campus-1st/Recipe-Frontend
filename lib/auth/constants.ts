@@ -18,9 +18,11 @@ export const AUTH_API_PATHS = {
 export const AUTH_ROUTES = {
   login: "/login",
   signup: "/signup",
-  /** Home needs an account; guests are sent to the public recipe list instead. */
   home: "/",
+  /** 내 레시피 tab (needs an account). */
   recipes: "/recipes",
+  /** Public recipe browsing, open to guests. */
+  explore: "/explore",
 } as const;
 
 /** Query parameter carrying the path to return to after logging in. */
@@ -31,3 +33,6 @@ export const AUTH_RULES = {
   username: { minLength: 4, maxLength: 20, pattern: /^[a-z0-9_]+$/ },
   password: { minLength: 8, maxLength: 72 },
 } as const;
+
+/** Query parameter naming why login is asked for (`AuthReason`); only known values are shown. */
+export const AUTH_REASON_PARAM = "reason";

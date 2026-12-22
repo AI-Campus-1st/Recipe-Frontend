@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
+import { closeLoginSheet, dismissSessionExpired } from "@/lib/auth/prompts";
 import { resetDb } from "@/mocks/db";
 import { server } from "@/mocks/server";
 import { signInAsDemo, signOutForTest } from "./auth-helpers";
@@ -22,6 +23,9 @@ afterEach(() => {
   server.resetHandlers();
   resetDb();
   signOutForTest();
+  window.sessionStorage.clear();
+  dismissSessionExpired();
+  closeLoginSheet();
   locationMock.pathname = "/";
   locationMock.search = "";
 });

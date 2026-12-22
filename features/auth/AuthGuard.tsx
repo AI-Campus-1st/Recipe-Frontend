@@ -1,30 +1,19 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
-import { LoadingState } from "@/components/States";
-import { AUTH_ROUTES } from "@/lib/auth/constants";
-import { AUTH_MESSAGES } from "@/lib/auth/messages";
-import { authHref } from "@/services/auth";
+import type { ReactNode } from "react";
+import type { GateKind } from "@/lib/auth/messages";
+import { AuthGate } from "./AuthGate";
 import { useAuth } from "./hooks";
 
 interface AuthGuardProps {
   children: ReactNode;
-  /** Where guests go instead of the login screen (e.g. `/` → public recipe list). */
-  guestRedirectTo?: string;
+  /** Which gate copy guests see (default: generic). */
+  gate?: GateKind;
 }
 
-/** Renders children for signed-in users only. Guests go to `/login?next=<here>` unless `guestRedirectTo` is set. */
-export function AuthGuard({ children, guestRedirectTo }: AuthGuardProps) {
+/** Renders children for signed-in users only. Guests see the gate screen (reason, login, sign-up, browse) in place. */
+export function AuthGuard({ children, gate }: AuthGuardProps) {
   const { isAuthenticated } = useAuth();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (isAuthenticated) return;
-    const here = `${window.location.pathname}${window.location.search}`;
-    router.replace(guestRedirectTo ?? authHref(AUTH_ROUTES.login, here));
-  }, [isAuthenticated, guestRedirectTo, router]);
-
-  if (!isAuthenticated) return <LoadingState label={AUTH_MESSAGES.checkingSession} />;
+  if (!isAuthenticated) return <AuthGate kind={gate} />;
   return <>{children}</>;
 }

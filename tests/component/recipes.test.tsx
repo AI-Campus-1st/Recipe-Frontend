@@ -1,4 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
+import { AuthPrompts } from "@/features/auth/AuthPrompts";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -234,14 +235,22 @@ describe("RecipeDetailScreen stats and reactions (RECIPE-005)", () => {
     const user = userEvent.setup();
     signOutForTest();
     locationMock.pathname = "/recipes/r-c-japchae";
-    routerMock.push.mockClear();
-    renderWithProviders(<RecipeDetailScreen recipeId="r-c-japchae" />);
+    window.history.pushState({}, "", "/recipes/r-c-japchae");
+    renderWithProviders(
+      <>
+        <RecipeDetailScreen recipeId="r-c-japchae" />
+        <AuthPrompts />
+      </>,
+    );
     await screen.findByRole("heading", { level: 2, name: "잡채" });
     expect(statsOf().getByLabelText("추천 40개")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "추천하기" }));
-    expect(routerMock.push).toHaveBeenCalledWith("/login?next=%2Frecipes%2Fr-c-japchae");
+    expect(await screen.findByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login?next=%2Frecipes%2Fr-c-japchae&reason=like");
+    await user.click(screen.getByRole("button", { name: "닫기" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "조리했어요" }));
-    expect(routerMock.push).toHaveBeenCalledTimes(2);
+    expect(await screen.findByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login?next=%2Frecipes%2Fr-c-japchae&reason=cook");
+    expect(routerMock.push).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "곁들임 레시피 연결" })).not.toBeInTheDocument();
   });
 
