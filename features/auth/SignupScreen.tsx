@@ -13,7 +13,7 @@ import { useSignup } from "./hooks";
 import { useRedirectWhenSignedIn } from "./useRedirectWhenSignedIn";
 
 export function SignupScreen() {
-  const { next } = useRedirectWhenSignedIn();
+  const { next, reason } = useRedirectWhenSignedIn();
   const signup = useSignup();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -51,7 +51,7 @@ export function SignupScreen() {
       error={formError}
       footer={
         <>
-          이미 계정이 있나요? <InternalLink href={authHref(AUTH_ROUTES.login, next)}>로그인</InternalLink>
+          이미 계정이 있나요? <InternalLink href={authHref(AUTH_ROUTES.login, next, reason)}>로그인</InternalLink>
         </>
       }
     >

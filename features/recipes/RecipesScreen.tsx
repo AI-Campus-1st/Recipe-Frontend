@@ -15,7 +15,7 @@ import { RECIPE_CATEGORIES, type Recipe, type RecipeCategory, type RecipeSortKey
 import { recipeTitle } from "@/lib/format";
 import { useAuth } from "@/features/auth/hooks";
 import { AuthStatus } from "@/features/auth/AuthStatus";
-import { useRequireAuth } from "@/features/auth/hooks";
+import { usePendingAction, useRequireAuth } from "@/features/auth/hooks";
 import { AddRecipeModal } from "./AddRecipeModal";
 import { useDebouncedValue, useDeleteRecipe, useRecipes, useRetryRecipe } from "./hooks";
 import {
@@ -47,7 +47,8 @@ export function RecipesScreen() {
   const q = useDebouncedValue(nameQuery.trim(), RECIPE_SEARCH_DEBOUNCE_MS);
   const [addOpen, setAddOpen] = useState(false);
   const requireAuth = useRequireAuth();
-  const openAdd = () => requireAuth(() => setAddOpen(true));
+  const openAdd = () => requireAuth(() => setAddOpen(true), { reason: "add-recipe", pending: { key: "add-recipe" } });
+  usePendingAction("add-recipe", () => setAddOpen(true));
   const [revisionTargetId, setRevisionTargetId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Recipe | null>(null);
   const deletePresence = useModalPresence(deleteTarget);
@@ -204,7 +205,7 @@ export function RecipesScreen() {
                 onOpen={(r) => router.push(RECIPE_ROUTES.detail(r.id))}
                 onReview={(r) => setRevisionTargetId(r.id)}
                 onRetry={onRetry}
-                onDelete={(target) => requireAuth(() => setDeleteTarget(target))}
+                onDelete={(target) => requireAuth(() => setDeleteTarget(target), { reason: "delete-recipe" })}
               />
             ))}
           </ul>

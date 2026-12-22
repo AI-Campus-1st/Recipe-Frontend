@@ -7,19 +7,24 @@ async function freshStart(page: Page, path: string) {
   await page.goto(`${path}${path.includes("?") ? "&" : "?"}scenario=default`);
 }
 
-test("guests browse the public recipe list and detail, but are sent to log in for personal screens", async ({ page }) => {
-  await freshStart(page, "/recipes");
+test("guests browse the public list and detail; personal screens show a gate instead of redirecting", async ({ page }) => {
+  await freshStart(page, "/explore");
   await expect(page.getByRole("button", { name: "제육볶음 상세 보기" })).toBeVisible();
   await page.getByRole("button", { name: "제육볶음 상세 보기" }).click();
   await expect(page).toHaveURL(/\/recipes\/r-jeyuk$/);
   await expect(page.getByRole("heading", { level: 2, name: "제육볶음" })).toBeVisible();
 
   await page.goto("/weekly");
-  await expect(page).toHaveURL(/\/login\?next=%2Fweekly$/);
+  await expect(page).toHaveURL(/\/weekly$/);
+  await expect(page.getByRole("heading", { level: 2, name: /로그인이 필요해요/ })).toBeVisible();
+  await page.getByRole("link", { name: "로그인" }).click();
+  await expect(page).toHaveURL(/\/login\?next=%2Fweekly&reason=default$/);
   await expect(page.getByRole("heading", { level: 1, name: "로그인" })).toBeVisible();
 
+  // Home no longer redirects guests.
   await page.goto("/");
-  await expect(page).toHaveURL(/\/recipes$/);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("link", { name: "레시피 둘러보기" })).toBeVisible();
 });
 
 test("sign up → log out → log in (with return to the guarded page) → log out", async ({ page }) => {
@@ -33,12 +38,12 @@ test("sign up → log out → log in (with return to the guarded page) → log o
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText("e2e_cook")).toBeVisible();
   await page.getByRole("button", { name: "로그아웃" }).click();
-  await expect(page).toHaveURL(/\/recipes$/);
   await expect(page.getByRole("link", { name: "로그인" })).toBeVisible();
 
-  // The guarded route asks for login and returns after it.
+  // The guarded route shows the gate, asks for login and returns after it.
   await page.goto("/shopping");
-  await expect(page).toHaveURL(/\/login\?next=%2Fshopping$/);
+  await page.getByRole("link", { name: "로그인" }).click();
+  await expect(page).toHaveURL(/\/login\?next=%2Fshopping&reason=default$/);
   await page.getByLabel(/^아이디/).fill("e2e_cook");
   await page.getByLabel(/^비밀번호/).fill("wrong-password");
   await page.getByRole("button", { name: "로그인" }).click();
@@ -52,11 +57,11 @@ test("sign up → log out → log in (with return to the guarded page) → log o
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "장보기" })).toBeVisible();
 
-  await page.goto("/recipes");
+  await page.goto("/explore");
   await page.getByRole("button", { name: "로그아웃" }).click();
   await expect(page.getByRole("link", { name: "로그인" })).toBeVisible();
   await page.goto("/weekly");
-  await expect(page).toHaveURL(/\/login\?next=%2Fweekly$/);
+  await expect(page.getByRole("heading", { level: 2, name: /로그인이 필요해요/ })).toBeVisible();
 });
 
 test("sign-up reports a taken username", async ({ page }) => {
@@ -79,7 +84,7 @@ test("an expired access token is refreshed and the guarded screen still loads", 
     .toBeGreaterThan(Math.floor(Date.now() / 1000));
 });
 
-test("a rejected refresh token ends the session and returns to login", async ({ page }) => {
+test("a rejected refresh token ends the session and shows the expired sheet", async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.setItem(
       "recipe.auth.session",
@@ -92,5 +97,9 @@ test("a rejected refresh token ends the session and returns to login", async ({ 
     );
   });
   await freshStart(page, "/weekly");
-  await expect(page).toHaveURL(/\/login\?next=%2Fweekly/);
+  const sheet = page.getByRole("dialog", { name: "로그인이 만료됐어요" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "나중에" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 2, name: /로그인이 필요해요/ })).toBeVisible();
 });

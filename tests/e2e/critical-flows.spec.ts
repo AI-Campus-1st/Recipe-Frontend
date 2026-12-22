@@ -8,6 +8,12 @@ test.beforeEach(async ({ page }) => {
   await startSignedIn(page);
 });
 
+/** 주간 식단 and 장보기 are reached through the MY tab now. */
+async function openFromMy(page: Page, name: "주간 식단" | "장보기") {
+  await page.getByRole("link", { name: "MY" }).click();
+  await page.getByRole("link", { name }).click();
+}
+
 async function freshStart(page: Page, path = "/") {
   // `?scenario=default` reseeds the mock database so every test starts from the same fixtures.
   await page.goto(`${path}${path.includes("?") ? "&" : "?"}scenario=default`);
@@ -97,18 +103,19 @@ test("day meal: create with an unchecked linked side, edit, undo completion, del
   await edit.getByRole("button", { name: "저장" }).click();
   await expect(page.getByText("11월 6일 (금) 식단을 저장했어요.")).toBeVisible();
   await expect(today).toContainText("참치마요 덮밥");
-  await page.getByRole("link", { name: "장보기" }).click();
+  await openFromMy(page, "장보기");
   await expect(page.getByText("참치캔", { exact: true })).toBeVisible();
 
   // Complete it from the cooking screen, then `완료 취소` unlocks `수정`.
-  await page.getByRole("link", { name: "주간 식단" }).click();
+  await openFromMy(page, "주간 식단");
   await today.getByRole("link").first().click();
   await page.getByRole("button", { name: "요리 완료" }).click();
   // Escape instead of `스킵`: the Next dev issues badge overlaps that button on this viewport.
   await expect(page.getByRole("dialog", { name: "요리 평가" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "요리 평가" })).toHaveCount(0);
-  await page.getByRole("link", { name: "주간 식단" }).click();
+  // The cooking screen has no tab bar: back to the weekly screen it was opened from.
+  await page.goBack();
   await expandToday();
   await expect(today.getByRole("button", { name: "수정" })).toBeDisabled();
   await today.getByRole("button", { name: "완료 취소" }).click();
@@ -153,7 +160,8 @@ test("start cooking from home, complete, and skip the review", async ({ page }) 
   await review.getByRole("button", { name: "스킵" }).click();
   await expect(page.getByText(/요리 완료 ·/)).toBeVisible();
 
-  await page.getByRole("link", { name: "홈" }).click();
+  // The cooking screen has no tab bar: go back to the previous screen, then home.
+  await page.goto("/");
   await expect(page.getByLabel("요리 완료 상태")).toContainText("요리 완료");
 });
 
@@ -197,14 +205,15 @@ test("only the owner sees delete and change buttons", async ({ page }) => {
   await expect(mine).toHaveCount(0);
 });
 
-test("a guest sees the counts but is sent to login when pressing like", async ({ page }) => {
+test("a guest sees the counts but gets the login sheet when pressing like", async ({ page }) => {
   // The signed-in session from `beforeEach` is dropped before the first load.
   await page.addInitScript(() => window.localStorage.removeItem("recipe.auth.session"));
   await page.goto("/recipes/r-c-japchae?scenario=default");
   await expect(page.getByRole("list", { name: "레시피 집계" }).getByLabel("추천 40개")).toBeVisible();
   await expect(page.getByRole("button", { name: /삭제$/ })).toHaveCount(0);
   await page.getByRole("button", { name: "추천하기" }).click();
-  await expect(page).toHaveURL(/\/login\?next=%2Frecipes%2Fr-c-japchae/);
+  const sheet = page.getByRole("dialog", { name: "로그인이 필요해요" });
+  await expect(sheet.getByRole("link", { name: "로그인" })).toHaveAttribute("href", /\/login\?next=%2Frecipes%2Fr-c-japchae.*&reason=like$/);
 });
 
 test("recipe list is graded by default, re-sorts, searches on the server and filters my recipes", async ({ page }) => {

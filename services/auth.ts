@@ -1,5 +1,5 @@
-import { AUTH_NEXT_PARAM, AUTH_ROUTES, AUTH_RULES } from "@/lib/auth/constants";
-import { AUTH_MESSAGES } from "@/lib/auth/messages";
+import { AUTH_NEXT_PARAM, AUTH_REASON_PARAM, AUTH_ROUTES, AUTH_RULES } from "@/lib/auth/constants";
+import { AUTH_MESSAGES, type AuthReason } from "@/lib/auth/messages";
 
 /** Pure auth rules (AUTH-002): client-side validation mirrors the backend, which stays authoritative. */
 
@@ -52,7 +52,10 @@ export function safeNextPath(next: string | null | undefined): string | null {
   return next;
 }
 
-export function authHref(route: typeof AUTH_ROUTES.login | typeof AUTH_ROUTES.signup, next?: string | null): string {
+export function authHref(route: typeof AUTH_ROUTES.login | typeof AUTH_ROUTES.signup, next?: string | null, reason?: AuthReason | null): string {
+  const params: string[] = [];
   const safe = safeNextPath(next);
-  return safe ? `${route}?${AUTH_NEXT_PARAM}=${encodeURIComponent(safe)}` : route;
+  if (safe) params.push(`${AUTH_NEXT_PARAM}=${encodeURIComponent(safe)}`);
+  if (reason) params.push(`${AUTH_REASON_PARAM}=${reason}`);
+  return params.length ? `${route}?${params.join("&")}` : route;
 }

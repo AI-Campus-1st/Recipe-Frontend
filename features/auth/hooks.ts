@@ -1,13 +1,14 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { authApi } from "@/lib/api/endpoints";
 import type { AuthCredentials } from "@/lib/api/contracts";
 import { clearAuthSession, getAuthSession, setAuthSession, subscribeAuthSession } from "@/lib/auth/session";
-import { AUTH_ROUTES } from "@/lib/auth/constants";
-import { authHref, normalizeUsername } from "@/services/auth";
+import type { AuthReason } from "@/lib/auth/messages";
+import { openLoginSheet, savePendingAction, takePendingAction, type PendingActionKey } from "@/lib/auth/prompts";
+import { normalizeUsername } from "@/services/auth";
 
 const getServerSession = () => null;
 
@@ -39,16 +40,51 @@ export function useLogout() {
   });
 }
 
-/** Wraps an action that needs an account: guests are sent to the login screen and return here afterwards. */
+const subscribeNothing = () => () => {};
+
+/** Path plus query as the browser shows it (client only; `fallback` is used while rendering on the server). */
+export function useCurrentPath(): string {
+  const pathname = usePathname() ?? "/";
+  return useSyncExternalStore(subscribeNothing, () => `${window.location.pathname}${window.location.search}`, () => pathname);
+}
+
+interface RequireAuthOptions {
+  /** Why login is needed (login sheet text and login-screen banner). */
+  reason?: AuthReason;
+  /** Rerun this action on the same screen once the user is back signed in (see `usePendingAction`). */
+  pending?: { key: PendingActionKey; payload?: string };
+}
+
+/**
+ * Wraps an action that needs an account. Signed in: runs it. Guest: opens the login sheet, and remembers `pending`
+ * so the action continues after login instead of being lost.
+ */
 export function useRequireAuth() {
   const { isAuthenticated } = useAuth();
-  const router = useRouter();
-  const pathname = usePathname() ?? "/";
   return useCallback(
-    (action: () => void) => {
-      if (isAuthenticated) action();
-      else router.push(authHref(AUTH_ROUTES.login, pathname));
+    (action: () => void, { reason = "default", pending }: RequireAuthOptions = {}) => {
+      if (isAuthenticated) {
+        action();
+        return;
+      }
+      const next = `${window.location.pathname}${window.location.search}`;
+      if (pending) savePendingAction({ ...pending, path: next });
+      openLoginSheet({ reason, next });
     },
-    [isAuthenticated, router, pathname],
+    [isAuthenticated],
   );
+}
+
+/** Runs `handler` once when this screen is shown signed in and a guest left a pending `key` action for this path. */
+export function usePendingAction(key: PendingActionKey, handler: (payload?: string) => void, enabled = true) {
+  const { isAuthenticated } = useAuth();
+  const handlerRef = useRef(handler);
+  useEffect(() => {
+    handlerRef.current = handler;
+  });
+  useEffect(() => {
+    if (!isAuthenticated || !enabled) return;
+    const pending = takePendingAction(key, `${window.location.pathname}${window.location.search}`);
+    if (pending) handlerRef.current(pending.payload);
+  }, [isAuthenticated, enabled, key]);
 }
