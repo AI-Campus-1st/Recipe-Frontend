@@ -5,7 +5,7 @@ import NextLink from "next/link";
 import { buttonClass } from "@/components/Button";
 import { RatingStars } from "@/components/RatingStars";
 import { RecipeImage } from "@/components/RecipeCard";
-import type { MyCookingLog, RecipeSummary, TodayMeals } from "@/lib/api/contracts";
+import type { MealEntry, MyCookingLog, TodayMealResponse } from "@/lib/api/contracts";
 import { AUTH_ROUTES } from "@/lib/auth/constants";
 import { formatMonthDay, parseISODate, weekdayLabel } from "@/lib/date";
 import { recipeTitle } from "@/lib/format";
@@ -32,10 +32,10 @@ function shortDate(date: string): string {
 
 /**
  * Signed in with a meal today: one row per recipe (no main/side split), each with its category, servings and `기록하기`
- * (opens the cooking-log sheet, never cook mode) or `완료`.
+ * (completes that meal and saves rating and memo to its one log, never a second one) or `완료`.
  */
-export function TodayMealsLead({ today, onRecord }: { today: TodayMeals; onRecord: (recipe: RecipeSummary) => void }) {
-  const done = today.items.filter((item) => item.completedAt).length;
+export function TodayMealsLead({ today, onRecord }: { today: TodayMealResponse; onRecord: (meal: MealEntry) => void }) {
+  const done = today.meals.filter((meal) => meal.completedAt).length;
   return (
     <section aria-label="오늘의 식단" className="page-x pt-5">
       <LeadHeading
@@ -46,10 +46,10 @@ export function TodayMealsLead({ today, onRecord }: { today: TodayMeals; onRecor
           </NextLink>
         }
       >
-        오늘의 식단 <span className="text-body-md font-normal text-muted">{shortDate(today.date)} · {done}/{today.items.length} 완료</span>
+        오늘의 식단 <span className="text-body-md font-normal text-muted">{shortDate(today.date)} · {done}/{today.meals.length} 완료</span>
       </LeadHeading>
       <ul className="mt-1 divide-y divide-hairline">
-        {today.items.map((item) => {
+        {today.meals.map((item) => {
           const title = recipeTitle(item.recipe.title);
           return (
             <li key={item.id} className="flex min-h-14 items-center gap-3 py-2">
@@ -57,7 +57,7 @@ export function TodayMealsLead({ today, onRecord }: { today: TodayMeals; onRecor
               <NextLink href={RECIPE_ROUTES.detail(item.recipe.id)} className="min-w-0 flex-1">
                 <span className="block truncate text-body-lg font-bold text-ink">{title}</span>
                 <span className="block text-body-md text-muted">
-                  {item.category ? `${CATEGORY_LABELS[item.category]} · ` : ""}
+                  {item.recipe.category ? `${CATEGORY_LABELS[item.recipe.category]} · ` : ""}
                   {item.servings}인분
                 </span>
               </NextLink>
@@ -70,7 +70,7 @@ export function TodayMealsLead({ today, onRecord }: { today: TodayMeals; onRecor
                 <button
                   type="button"
                   aria-label={`${title} 기록하기`}
-                  onClick={() => onRecord(item.recipe)}
+                  onClick={() => onRecord(item)}
                   className="inline-flex min-h-11 shrink-0 items-center rounded-[10px] bg-primary-soft px-3 text-label font-bold text-primary"
                 >
                   기록하기

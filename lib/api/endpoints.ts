@@ -5,15 +5,16 @@ import type {
   AuthCredentials,
   AuthSession,
   AuthUser,
+  AddMealsRequest,
   CompleteMealResponse,
   CookingLogCreateRequest,
   CookingLogSummary,
   CookingReviewRequest,
   ImportRecipeRequest,
   ISODate,
-  MealDetail,
-  MealPlanEntry,
-  MonthSummary,
+  MealDay,
+  MealEntry,
+  MonthPlan,
   MyCookingLog,
   MySummary,
   Recipe,
@@ -22,15 +23,15 @@ import type {
   RecipeListParams,
   RecipeSummary,
   RefreshRequest,
-  SetDayMealRequest,
   ShoppingList,
+  ShoppingRangeQuery,
   SideDishRecommendationRequest,
   SideDishRecommendationResponse,
   SubstituteOptions,
-  TodayMeals,
   ShoppingSummary,
+  TodayMealResponse,
+  UpdateMealRequest,
   Unit,
-  WeeklyMealPlan,
 } from "./contracts";
 
 /** All FastAPI endpoints used by the app. UI code goes through feature hooks, not this file directly. */
@@ -108,37 +109,42 @@ export const sideDishesApi = {
 };
 
 export const mealPlansApi = {
-  week: (weekStart: ISODate) => apiRequest<WeeklyMealPlan>(`/meal-plans/weeks/${enc(weekStart)}`),
-  month: (month: string) => apiRequest<MonthSummary>(`/meal-plans/months/${enc(month)}`),
-  detail: (entryId: string) => apiRequest<MealDetail>(`/meal-plans/entries/${enc(entryId)}`),
+  month: (month: string) => apiRequest<MonthPlan>(`/meal-plans/months/${enc(month)}`),
+  /** All or nothing; returns the whole day. */
+  addMeals: (date: ISODate, body: AddMealsRequest) =>
+    apiRequest<MealDay>(`/meal-plans/days/${enc(date)}/meals`, { method: "POST", body }),
+  /** Servings and/or a new date (same entry id: shopping checks, substitutes and logs follow). */
+  update: (entryId: string, body: UpdateMealRequest) =>
+    apiRequest<MealEntry>(`/meal-plans/entries/${enc(entryId)}`, { method: "PATCH", body }),
+  remove: (entryId: string) => apiRequest<void>(`/meal-plans/entries/${enc(entryId)}`, { method: "DELETE" }),
+  /** Completing is recording: one cooking log per entry, idempotent. */
   complete: (entryId: string) =>
     apiRequest<CompleteMealResponse>(`/meal-plans/entries/${enc(entryId)}/complete`, { method: "POST" }),
-  today: () => apiRequest<TodayMeals>("/meals/today"),
+  uncomplete: (entryId: string) =>
+    apiRequest<MealEntry>(`/meal-plans/entries/${enc(entryId)}/complete`, { method: "DELETE" }),
+  today: () => apiRequest<TodayMealResponse>("/meals/today"),
   review: (logId: string, body: CookingReviewRequest) =>
     apiRequest<CookingLogSummary>(`/cooking-logs/${enc(logId)}/review`, { method: "PUT", body }),
-  /* MEAL-001: manual day meal and completion undo */
-  setDay: (date: ISODate, body: SetDayMealRequest) =>
-    apiRequest<MealPlanEntry>(`/meal-plans/days/${enc(date)}`, { method: "PUT", body }),
-  clearDay: (date: ISODate) => apiRequest<void>(`/meal-plans/days/${enc(date)}`, { method: "DELETE" }),
-  uncomplete: (entryId: string) =>
-    apiRequest<MealPlanEntry>(`/meal-plans/entries/${enc(entryId)}/complete`, { method: "DELETE" }),
 };
 
+/** `?from=&to=` of the shopping endpoints; nothing set = the server default (today…+6 days). */
+function rangeQuery({ from, to }: ShoppingRangeQuery = {}): string {
+  const query = new URLSearchParams();
+  if (from) query.set("from", from);
+  if (to) query.set("to", to);
+  const text = query.toString();
+  return text ? `?${text}` : "";
+}
+
 export const shoppingApi = {
-  summary: () => apiRequest<ShoppingSummary>("/shopping-lists/summary"),
-  list: (weekStart: ISODate) => apiRequest<ShoppingList>(`/shopping-lists/${enc(weekStart)}`),
-  setChecked: (weekStart: ISODate, itemId: string, checked: boolean) =>
-    apiRequest<ShoppingList>(`/shopping-lists/${enc(weekStart)}/items/${enc(itemId)}`, {
-      method: "PATCH",
-      body: { checked },
-    }),
-  substitutes: (weekStart: ISODate, itemId: string) =>
-    apiRequest<SubstituteOptions>(`/shopping-lists/${enc(weekStart)}/items/${enc(itemId)}/substitutes`),
-  applySubstitute: (weekStart: ISODate, itemId: string, body: ApplySubstituteRequest) =>
-    apiRequest<ShoppingList>(`/shopping-lists/${enc(weekStart)}/items/${enc(itemId)}/substitutes/apply`, {
-      method: "POST",
-      body,
-    }),
+  list: (range?: ShoppingRangeQuery) => apiRequest<ShoppingList>(`/shopping-lists${rangeQuery(range)}`),
+  summary: (range?: ShoppingRangeQuery) => apiRequest<ShoppingSummary>(`/shopping-lists/summary${rangeQuery(range)}`),
+  setChecked: (range: ShoppingRangeQuery, itemId: string, checked: boolean) =>
+    apiRequest<ShoppingList>(`/shopping-lists/items/${enc(itemId)}${rangeQuery(range)}`, { method: "PATCH", body: { checked } }),
+  substitutes: (range: ShoppingRangeQuery, itemId: string) =>
+    apiRequest<SubstituteOptions>(`/shopping-lists/items/${enc(itemId)}/substitutes${rangeQuery(range)}`),
+  applySubstitute: (range: ShoppingRangeQuery, itemId: string, body: ApplySubstituteRequest) =>
+    apiRequest<ShoppingList>(`/shopping-lists/items/${enc(itemId)}/substitutes/apply${rangeQuery(range)}`, { method: "POST", body }),
 };
 
 /* ---------- Units (RECIPE-001, §2.10) ---------- */

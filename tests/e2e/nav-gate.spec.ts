@@ -30,6 +30,7 @@ test("five tabs with ＋ in the middle; the old weekly and shopping URLs redirec
 
   for (const [path, target] of [
     ["/weekly", /\/meals$/],
+    ["/cook/m-1", /\/meals$/],
     ["/shopping", /\/meals\/shopping$/],
   ] as const) {
     await page.goto(path);

@@ -4,7 +4,6 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
-import { RecipePickerModal } from "@/features/meal-plans/RecipePickerModal";
 import { NewRecipeScreen } from "@/features/recipes/NewRecipeScreen";
 import { RecipeDetailScreen } from "@/features/recipes/RecipeDetailScreen";
 import { RecipesScreen } from "@/features/recipes/RecipesScreen";
@@ -12,7 +11,7 @@ import { followNavigation, notifyLocation, routerMock } from "../router-mock";
 import { API_BASE_URL } from "@/lib/api/client";
 import { server } from "@/mocks/server";
 import { DEMO_ACCOUNT } from "@/mocks/db";
-import { createRecipe, getRecipe, getTodayMeal } from "@/mocks/service";
+import { createRecipe, getRecipe, getTodayMeals } from "@/mocks/service";
 import { ToastProvider } from "@/components/Toast";
 import { createQueryClient } from "@/app/providers";
 import { queryKeys } from "@/lib/api/queryKeys";
@@ -385,15 +384,6 @@ describe("RecipeDetailScreen stats and reactions (RECIPE-005)", () => {
   });
 });
 
-describe("meal recipe picker (RECIPE-006)", () => {
-  it("asks the server for the user's own recipes only", async () => {
-    renderWithProviders(<RecipePickerModal open onClose={() => {}} title="주 레시피 선택" selectedIds={[]} onSelect={() => {}} />);
-    expect(await screen.findByRole("button", { name: /제육볶음/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /잡채/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /비빔밥/ })).not.toBeInTheDocument();
-  });
-});
-
 describe("RecipesScreen grade order, search and paging (RECIPE-006, RECIPE-008)", () => {
   // The filters live in the URL, so push and replace have to move the mocked location.
   beforeEach(followNavigation);
@@ -669,7 +659,7 @@ describe("RecipesScreen", () => {
 
   it("refuses to delete a recipe used by an upcoming meal", async () => {
     const user = userEvent.setup();
-    const todayTitle = getTodayMeal().meal!.main.recipe.title!;
+    const todayTitle = getTodayMeals().meals[0].recipe.title!;
     renderWithProviders(<RecipesScreen />);
     const item = await screen.findByRole("listitem", { name: todayTitle });
     await user.click(within(item).getByRole("button", { name: `${todayTitle} 삭제` }));

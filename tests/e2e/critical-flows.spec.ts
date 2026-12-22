@@ -51,100 +51,93 @@ test("add a recipe by link, watch it collect, review it and see it saved", async
   await expect(page.getByRole("heading", { name: "재료" })).toBeVisible();
 });
 
-test("day meal: create with an unchecked linked side, edit, undo completion, delete; past days locked", async ({ page }) => {
-  // Friday 2026-11-06 so the seeded week has past, today and future days (Mon 제육볶음 is past, today 김치볶음밥).
-  await page.clock.setFixedTime(new Date("2026-11-06T10:00:00"));
+test("calendar and shopping: add two recipes, check an ingredient, add a meal and see the shortfall, move it, record cooking", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-22T10:00:00"));
   await freshStart(page, "/meals");
-  const days = page.getByRole("list", { name: "날짜별 식단" }).getByRole("listitem");
-  const monday = days.filter({ hasText: "11월 2일 (월)" });
-  const today = days.filter({ hasText: "11월 6일 (금)" });
-  // Idempotent: the card keeps its open state when it turns from empty to planned.
-  const expandToday = async () => {
-    const header = today.getByRole("button", { name: /11월 6일 \(금\)/ });
-    if ((await header.getAttribute("aria-expanded")) !== "true") await header.click();
-  };
+  const panel = (day: string) => page.getByRole("region", { name: `${day} 식단` });
+  await expect(panel("12월 22일").getByRole("listitem")).toHaveCount(3);
 
-  // Past day: nothing can change.
-  await monday.getByRole("button", { name: /11월 2일 \(월\)/ }).click();
-  await expect(monday.getByRole("button", { name: "수정" })).toBeDisabled();
-  await expect(monday.getByRole("button", { name: "삭제" })).toBeDisabled();
+  // Add two recipes at once to an empty day (12/24); one of them is the first pick's linked side.
+  await page.getByRole("button", { name: /^12월 24일$/ }).click();
+  await page.getByRole("button", { name: "12월 24일 레시피 추가" }).click();
+  const add = page.getByRole("dialog", { name: "레시피 추가" });
+  await add.getByRole("checkbox", { name: /제육볶음/ }).click();
+  await expect(add.getByText("제육볶음과 함께 만든 레시피")).toBeVisible();
+  await add.getByRole("checkbox", { name: /크림 파스타/ }).click();
+  await add.getByRole("button", { name: "레시피 2개 선택 · 다음" }).click();
+  await add.getByRole("button", { name: "12월 24일에 레시피 2개 추가" }).click();
+  await expect(panel("12월 24일").getByRole("listitem")).toHaveCount(2);
 
-  // Delete today's meal.
-  await expandToday();
-  await today.getByRole("button", { name: "삭제" }).click();
-  await page.getByRole("dialog", { name: "식단 삭제" }).getByRole("button", { name: "삭제" }).click();
-  await expect(page.getByText("11월 6일 (금) 식단을 삭제했어요.")).toBeVisible();
-  await expect(today).toContainText("식단 없음");
-
-  // `하루 식단 생성`: 제육볶음 with one of its two linked sides unchecked.
-  await page.getByRole("button", { name: "하루 식단 생성" }).click();
-  const create = page.getByRole("dialog", { name: "하루 식단 생성" });
-  await create.getByRole("button", { name: /11월 6일 \(금\)/ }).click();
-  await create.getByRole("button", { name: "주 레시피 선택" }).click();
-  await page.getByRole("dialog", { name: "주 레시피 선택" }).getByRole("button", { name: /제육볶음/ }).click();
-  await expect(create.getByRole("checkbox", { name: /시금치나물/ })).toBeChecked();
-  await create.getByRole("checkbox", { name: /계란말이/ }).uncheck();
-  await create.getByRole("button", { name: "저장" }).click();
-  await expect(page.getByText("11월 6일 (금) 식단을 저장했어요.")).toBeVisible();
-  await expect(today).toContainText("제육볶음");
-  await expandToday();
-  await today.getByRole("button", { name: "곁들임 1개" }).click();
-  await expect(today.getByRole("link", { name: "시금치나물" })).toBeVisible();
-  await expect(today.getByRole("link", { name: "계란말이" })).toHaveCount(0);
-
-  // `수정`: replace the main recipe; the shopping list follows.
-  await today.getByRole("button", { name: "수정" }).click();
-  const edit = page.getByRole("dialog", { name: "식단 수정" });
-  await edit.getByRole("button", { name: "변경" }).click();
-  await page.getByRole("dialog", { name: "주 레시피 선택" }).getByRole("button", { name: /참치마요 덮밥/ }).click();
-  await edit.getByRole("button", { name: "저장" }).click();
-  await expect(page.getByText("11월 6일 (금) 식단을 저장했어요.")).toBeVisible();
-  await expect(today).toContainText("참치마요 덮밥");
+  // Check the onion on the shopping list.
   await openMeals(page, "장보기");
-  await expect(page.getByText("참치캔", { exact: true })).toBeVisible();
+  const onion = page.getByRole("listitem").filter({ has: page.getByText("양파", { exact: true }) });
+  const saved = page.waitForResponse((r) => r.url().includes("/shopping-lists/items/") && r.request().method() === "PATCH");
+  await onion.getByRole("checkbox").click();
+  expect((await saved).ok()).toBe(true);
+  await expect(page.getByRole("region", { name: "이미 있어요" }).getByText("양파", { exact: true })).toBeVisible();
 
-  // Complete it from the cooking screen, then `완료 취소` unlocks `수정`.
+  // A new meal that needs more onion brings it back with only the shortfall.
   await openMeals(page, "캘린더");
-  await today.getByRole("link").first().click();
-  await page.getByRole("button", { name: "요리 완료" }).click();
-  // Escape instead of `스킵`: the Next dev issues badge overlaps that button on this viewport.
-  await expect(page.getByRole("dialog", { name: "요리 평가" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "요리 평가" })).toHaveCount(0);
-  // The cooking screen has no tab bar: back to the weekly screen it was opened from.
-  await page.goBack();
-  await expandToday();
-  await expect(today.getByRole("button", { name: "수정" })).toBeDisabled();
-  await today.getByRole("button", { name: "완료 취소" }).click();
-  await page.getByRole("dialog", { name: "요리 완료 취소" }).getByRole("button", { name: "완료 취소" }).click();
-  await expect(page.getByText("11월 6일 (금) 식단의 요리 완료를 취소했어요.")).toBeVisible();
-  await expect(today.getByRole("button", { name: "수정" })).toBeEnabled();
+  await page.getByRole("button", { name: /^12월 26일$/ }).click();
+  await page.getByRole("button", { name: "12월 26일 레시피 추가" }).click();
+  const second = page.getByRole("dialog", { name: "레시피 추가" });
+  await second.getByRole("checkbox", { name: /불고기/ }).click();
+  await second.getByRole("button", { name: "레시피 1개 선택 · 다음" }).click();
+  await second.getByRole("button", { name: "12월 26일에 레시피 1개 추가" }).click();
+  await expect(panel("12월 26일").getByRole("listitem")).toHaveCount(1);
+  await openMeals(page, "장보기");
+  const returned = page.getByRole("listitem").filter({ has: page.getByText("양파", { exact: true }) });
+  await expect(returned.getByText("추가 필요")).toBeVisible();
+  await expect(returned.getByText(/추가로 1개/)).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("다시 살 재료로 돌아왔어요");
+
+  // Move the new meal to another date: the shortfall (the check records) follows it.
+  await openMeals(page, "캘린더");
+  await page.getByRole("button", { name: /^12월 26일/ }).click();
+  await page.getByRole("button", { name: /불고기.*수정/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "날짜 옮기기" }).click();
+  const picker = page.getByRole("dialog", { name: "날짜 옮기기" });
+  await expect(picker.getByRole("button", { name: /12월 21일 지난 날짜/ })).toBeDisabled();
+  await expect(picker.getByText(/장보기에서 체크한 재료는 그대로/)).toBeVisible();
+  await picker.getByRole("button", { name: /^12월 28일/ }).click();
+  await picker.getByRole("button", { name: "12월 28일로 옮기기" }).click();
+  await expect(panel("12월 28일").getByRole("listitem")).toHaveCount(1);
+  await openMeals(page, "장보기");
+  await expect(page.getByRole("listitem").filter({ has: page.getByText("양파", { exact: true }) }).getByText("추가 필요")).toBeVisible();
+
+  // Record today's meal: complete + rating on one log.
+  await openMeals(page, "캘린더");
+  await page.getByRole("button", { name: "제육볶음 기록하기" }).click();
+  const sheet = page.getByRole("dialog", { name: "요리 기록 남기기" });
+  await sheet.getByRole("radio", { name: "4점" }).click();
+  await sheet.getByRole("button", { name: "기록하기" }).click();
+  await expect(panel("12월 22일").getByText("완료", { exact: true })).toHaveCount(1);
+  await expect(panel("12월 22일")).toContainText("레시피 3개 · 1개 완료");
 });
 
 test("prepare ingredients and apply a substitute on the shopping list", async ({ page }) => {
   await freshStart(page, "/meals/shopping");
-  const summary = page.getByRole("region", { name: "장보기 요약" });
-  await expect(summary).toContainText("필요한 재료");
+  await expect(page.getByRole("region", { name: "요약" })).toContainText("살 재료");
   const butter = page.getByRole("listitem").filter({ has: page.getByText("버터", { exact: true }) });
 
-  await expect(butter.getByRole("link", { name: /쿠팡 검색/ })).toHaveAttribute("href", /coupang\.com\/np\/search\?q=%EB%B2%84%ED%84%B0/);
-  await butter.getByRole("button", { name: "대체 관리" }).click();
+  await expect(butter.getByRole("link", { name: /쿠팡/ })).toHaveAttribute("href", /coupang\.com\/np\/search\?q=%EB%B2%84%ED%84%B0/);
+  await butter.getByRole("button", { name: "버터 대체 재료 보기" }).click();
   const dialog = page.getByRole("dialog", { name: "대체 관리" });
   await dialog.getByRole("radio", { name: /식용유/ }).check();
   await dialog.getByRole("button", { name: "이 메뉴에 적용" }).click();
   await expect(page.getByText(/식용유\(으\)로 바꿨어요/)).toBeVisible();
 
   const oil = page.getByRole("listitem").filter({ has: page.getByText("식용유", { exact: true }) });
-  await expect(oil.getByText("대체 적용")).toBeVisible();
+  await expect(oil.getByText("버터 대체")).toBeVisible();
   // Controlled checkbox: the optimistic cache update re-renders on the next tick, so click and then assert.
-  const saved = page.waitForResponse((r) => r.url().includes("/shopping-lists/") && r.request().method() === "PATCH");
+  const saved = page.waitForResponse((r) => r.url().includes("/shopping-lists/items/") && r.request().method() === "PATCH");
   await oil.getByRole("checkbox").click();
-  await expect(oil.getByRole("checkbox")).toBeChecked();
   expect((await saved).ok()).toBe(true);
-  await expect(oil.getByRole("link", { name: /쿠팡 검색/ })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "이미 있어요" }).getByText("식용유", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "이미 있어요" }).getByRole("link", { name: /쿠팡/ })).toHaveCount(0);
   // Reload without `?scenario=` (which would reseed) to confirm the state persisted.
   await page.goto("/meals/shopping");
-  await expect(page.getByRole("listitem").filter({ has: page.getByText("식용유", { exact: true }) }).getByRole("checkbox")).toBeChecked();
+  await expect(page.getByRole("region", { name: "이미 있어요" }).getByText("식용유", { exact: true })).toBeVisible();
 });
 
 test("record today's meal from home: the cooking-log sheet, not cook mode; the row turns to 완료 and persists", async ({ page }) => {
@@ -156,7 +149,7 @@ test("record today's meal from home: the cooking-log sheet, not cook mode; the r
   await record.click();
   const sheet = page.getByRole("dialog", { name: "요리 기록 남기기" });
   await expect(sheet).toBeVisible();
-  await sheet.getByRole("button", { name: "기록 저장" }).click();
+  await sheet.getByRole("button", { name: "기록하기" }).click();
   await expect(page).toHaveURL(/\/\?scenario=default$/);
   await expect(meals.getByText("완료", { exact: true })).toHaveCount(1);
   await expect(meals.getByRole("button", { name: /기록하기$/ })).toHaveCount(total - 1);

@@ -1,112 +1,283 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import type { ShoppingRangeQuery } from "@/lib/api/contracts";
 import { createSeed, DEMO_ACCOUNT, resetDb } from "@/mocks/db";
 import * as api from "@/mocks/service";
-import { startOfWeek, todayISO } from "@/lib/date";
+import { addDays, todayISO } from "@/lib/date";
 
-/** Domain rules the mock backend must uphold, mirroring FEATURE_SPEC. */
+/** Domain rules the mock backend must uphold, mirroring API_SPEC.md §4 and §6. */
 
-const weekStart = startOfWeek(todayISO());
-
+const today = todayISO();
 const DEMO = DEMO_ACCOUNT.id;
 
 beforeEach(() => resetDb(createSeed()));
 
 /** Shopping item IDs are ingredient master IDs, so tests look items up by name. */
-const itemId = (name: string) => {
-  const item = api.getShoppingList(weekStart).items.find((i) => i.name === name);
-  if (!item) throw new Error(`no shopping item ${name}`);
-  return item.id;
+const item = (name: string, query: ShoppingRangeQuery = {}) => {
+  const found = api.getShoppingList(query).items.find((i) => i.name === name);
+  if (!found) throw new Error(`no shopping item ${name}`);
+  return found;
+};
+const mealsOn = (date: string) => api.getMonthPlan(date.slice(0, 7)).days.find((d) => d.date === date)?.meals ?? [];
+const errorOf = (fn: () => unknown) => {
+  try {
+    fn();
+  } catch (error) {
+    return error as api.MockHttpError;
+  }
+  throw new Error("expected an error");
 };
 
-describe("cooking completion (F-08)", () => {
-  it("is idempotent", () => {
-    const entry = api.getWeeklyPlan(weekStart).entries[0];
-    const first = api.completeMeal(entry.id).entry;
-    const second = api.completeMeal(entry.id).entry;
-    expect(second.completedAt).toBe(first.completedAt);
-    expect(second.cookingLogId).toBe(first.cookingLogId);
-    const logs = api.listRecipes(DEMO).find((r) => r.id === entry.mainRecipe.id)!.cookingLogs;
-    expect(logs.filter((l) => l.id === first.cookingLogId)).toHaveLength(1);
+describe("month plan (API_SPEC §4)", () => {
+  it("holds one row per recipe, only days with meals, in day order", () => {
+    const meals = mealsOn(today);
+    expect(meals.map((m) => m.recipe.id)).toEqual(["r-jeyuk", "r-doenjang", "r-egg-roll"]);
+    expect(meals[0]).toMatchObject({ servings: 2, completedAt: null, cookingLogId: null, recipe: { category: "main" } });
+    const days = api.getMonthPlan(today.slice(0, 7)).days.map((d) => d.date);
+    expect(days).toEqual([...days].sort());
+    expect(days.every((d) => d.startsWith(today.slice(0, 7)))).toBe(true);
   });
 
-  it("stores a review independently of completion", () => {
-    const entry = api.getWeeklyPlan(weekStart).entries[0];
-    const { cookingLogId } = api.completeMeal(entry.id).entry;
+  it("rejects a malformed month with 422", () => {
+    expect(errorOf(() => api.getMonthPlan("2026-13")).status).toBe(422);
+  });
+});
+
+describe("adding meals", () => {
+  const future = addDays(today, 8);
+
+  it("adds several recipes at once, all or nothing", () => {
+    const day = api.addMeals(future, { meals: [{ recipeId: "r-jeyuk", servings: 2 }, { recipeId: "r-egg-roll", servings: 3 }] });
+    expect(day.meals.map((m) => [m.recipe.id, m.servings])).toEqual([["r-jeyuk", 2], ["r-egg-roll", 3]]);
+
+    const error = errorOf(() => api.addMeals(addDays(today, 9), { meals: [{ recipeId: "r-jeyuk", servings: 2 }, { recipeId: "r-review-1", servings: 2 }] }));
+    expect(error.status).toBe(422);
+    expect(error.body.fieldErrors).toHaveProperty("meals");
+    expect(mealsOn(addDays(today, 9))).toEqual([]);
+  });
+
+  it("refuses past days and recipes already on the day with 409", () => {
+    expect(errorOf(() => api.addMeals(addDays(today, -1), { meals: [{ recipeId: "r-jeyuk", servings: 1 }] })).status).toBe(409);
+    expect(errorOf(() => api.addMeals(today, { meals: [{ recipeId: "r-jeyuk", servings: 1 }] })).status).toBe(409);
+    expect(mealsOn(today)).toHaveLength(3);
+  });
+
+  it("validates servings and the 1–20 meals per request with 422", () => {
+    expect(errorOf(() => api.addMeals(future, { meals: [{ recipeId: "r-jeyuk", servings: 0 }] })).status).toBe(422);
+    expect(errorOf(() => api.addMeals(future, { meals: [{ recipeId: "r-jeyuk", servings: 21 }] })).status).toBe(422);
+    expect(errorOf(() => api.addMeals(future, { meals: [] })).status).toBe(422);
+  });
+});
+
+describe("changing meals", () => {
+  const entryOn = (date: string, recipeId: string) => mealsOn(date).find((m) => m.recipe.id === recipeId)!;
+
+  it("changes servings and removes a row", () => {
+    const entry = entryOn(addDays(today, 1), "r-kimchi-rice");
+    expect(api.updateMeal(entry.id, { servings: 4 }).servings).toBe(4);
+    expect(errorOf(() => api.updateMeal(entry.id, { servings: 21 })).status).toBe(422);
+    expect(errorOf(() => api.updateMeal(entry.id, {})).status).toBe(422);
+    api.removeMeal(entry.id);
+    expect(mealsOn(addDays(today, 1)).map((m) => m.recipe.id)).toEqual(["r-cucumber"]);
+    expect(errorOf(() => api.removeMeal(entry.id)).status).toBe(404);
+  });
+
+  it("refuses edits of past days and completed meals with 409", () => {
+    const past = entryOn(addDays(today, -2), "r-doenjang");
+    expect(errorOf(() => api.updateMeal(past.id, { servings: 3 })).status).toBe(409);
+    expect(errorOf(() => api.removeMeal(past.id)).status).toBe(409);
+    const meal = entryOn(today, "r-jeyuk");
+    api.completeMeal(meal.id);
+    expect(errorOf(() => api.updateMeal(meal.id, { servings: 3 })).status).toBe(409);
+    expect(errorOf(() => api.updateMeal(meal.id, { date: addDays(today, 6) })).status).toBe(409);
+    expect(errorOf(() => api.removeMeal(meal.id)).status).toBe(409);
+  });
+
+  it("moves a meal to another date keeping its id; past dates and a duplicate recipe are refused", () => {
+    const entry = entryOn(addDays(today, 3), "r-cream-pasta");
+    const target = addDays(today, 6);
+    const moved = api.updateMeal(entry.id, { date: target });
+    expect(moved).toMatchObject({ id: entry.id, date: target });
+    expect(mealsOn(addDays(today, 3))).toEqual([]);
+
+    const pastError = errorOf(() => api.updateMeal(entry.id, { date: addDays(today, -1) }));
+    expect(pastError.status).toBe(422);
+    expect(pastError.body.fieldErrors).toHaveProperty("date");
+    // r-cucumber is on both today+1 and today+5.
+    const cucumber = entryOn(addDays(today, 1), "r-cucumber");
+    expect(errorOf(() => api.updateMeal(cucumber.id, { date: addDays(today, 5) })).status).toBe(409);
+  });
+
+  it("keeps the shopping check when a checked meal moves, and drops it when the meal is removed", () => {
+    const pasta = entryOn(addDays(today, 3), "r-cream-pasta");
+    api.setItemChecked({}, item("생크림").id, true);
+    expect(item("생크림").status).toBe("checked");
+    api.updateMeal(pasta.id, { date: addDays(today, 6) });
+    expect(item("생크림").status).toBe("checked");
+    api.removeMeal(pasta.id);
+    expect(api.getShoppingList().items.some((i) => i.name === "생크림")).toBe(false);
+    api.addMeals(addDays(today, 6), { meals: [{ recipeId: "r-cream-pasta", servings: 1 }] });
+    expect(item("생크림").status).toBe("todo");
+  });
+});
+
+describe("cooking completion = recording (F-08)", () => {
+  it("is idempotent: one log per meal, however often it is completed", () => {
+    const meal = mealsOn(today)[0];
+    const first = api.completeMeal(meal.id).entry;
+    const second = api.completeMeal(meal.id).entry;
+    expect(second.completedAt).toBe(first.completedAt);
+    expect(second.cookingLogId).toBe(first.cookingLogId);
+    expect(api.listMyCookingLogs(DEMO, { limit: 50, offset: 0 }).filter((l) => l.id === first.cookingLogId)).toHaveLength(1);
+    expect(api.getTodayMeals().meals[0].completedAt).toBe(first.completedAt);
+  });
+
+  it("stores the review on that same log", () => {
+    const { cookingLogId } = api.completeMeal(mealsOn(today)[0].id).entry;
+    const before = api.listMyCookingLogs(DEMO, { limit: 50, offset: 0 }).length;
     expect(api.reviewCookingLog(cookingLogId!, 4, " 맛있음 ")).toMatchObject({ rating: 4, memo: "맛있음" });
-    expect(api.getMealDetail(entry.id).entry.completedAt).not.toBeNull();
+    expect(api.listMyCookingLogs(DEMO, { limit: 50, offset: 0 })).toHaveLength(before);
   });
 
   it("requires a 1–5 integer rating (F-09)", () => {
-    const entry = api.getWeeklyPlan(weekStart).entries[0];
-    const { cookingLogId } = api.completeMeal(entry.id).entry;
+    const { cookingLogId } = api.completeMeal(mealsOn(today)[0].id).entry;
     expect(() => api.reviewCookingLog(cookingLogId!, null, "메모만")).toThrowError(/별점/);
     expect(() => api.reviewCookingLog(cookingLogId!, 6, null)).toThrowError(/별점/);
     expect(() => api.reviewCookingLog(cookingLogId!, 2.5, null)).toThrowError(/별점/);
     expect(api.reviewCookingLog(cookingLogId!, 5, "  ")).toMatchObject({ rating: 5, memo: null });
   });
 
-  it("creates one log per recipe so main and side are reviewed separately", () => {
-    const entry = api.getWeeklyPlan(weekStart).entries.find((e) => e.sideRecipes.length > 0)!;
-    const { cookingLogs } = api.completeMeal(entry.id);
-    expect(cookingLogs.map((l) => l.recipeId)).toEqual([entry.mainRecipe.id, ...entry.sideRecipes.map((r) => r.id)]);
-    expect(api.completeMeal(entry.id).cookingLogs).toEqual(cookingLogs);
-
-    const side = cookingLogs[1];
-    api.reviewCookingLog(side.cookingLogId, 3, "곁들임 평가");
-    const detail = api.getMealDetail(entry.id);
-    expect(detail.sides[0].cookingLogId).toBe(side.cookingLogId);
-    expect(detail.sides[0].previousLogs.find((l) => l.id === side.cookingLogId)).toMatchObject({ rating: 3 });
-    expect(detail.main.previousLogs.find((l) => l.id === detail.main.cookingLogId)).toMatchObject({ rating: null });
+  it("un-completing deletes the log; a past day cannot be un-completed", () => {
+    const meal = mealsOn(today)[0];
+    const { cookingLogId } = api.completeMeal(meal.id).entry;
+    const undone = api.uncompleteMeal(meal.id);
+    expect(undone).toMatchObject({ completedAt: null, cookingLogId: null });
+    expect(api.listMyCookingLogs(DEMO, { limit: 50, offset: 0 }).some((l) => l.id === cookingLogId)).toBe(false);
+    expect(api.uncompleteMeal(meal.id).completedAt).toBeNull();
+    const history = api.getMonthPlan(addDays(today, -7).slice(0, 7)).days.flatMap((d) => d.meals).find((m) => m.completedAt && m.date < today)!;
+    expect(errorOf(() => api.uncompleteMeal(history.id)).status).toBe(409);
   });
 });
 
-describe("shopping list and substitutes (F-05, F-06)", () => {
+describe("shopping list by date range (API_SPEC §6)", () => {
+  it("defaults to today…+6 days; next-meal ends at the nearest uncompleted meal day", () => {
+    expect(api.getShoppingList()).toMatchObject({ from: today, to: addDays(today, 6) });
+    expect(api.getShoppingList({ to: "next-meal" })).toMatchObject({ from: today, to: today, mealCount: 3 });
+    expect(api.getShoppingList({ from: today, to: addDays(today, 13) }).to).toBe(addDays(today, 13));
+    const error = errorOf(() => api.getShoppingList({ from: today, to: addDays(today, 62) }));
+    expect(error.status).toBe(422);
+    expect(error.body.fieldErrors).toHaveProperty("to");
+  });
+
+  it("summarises the same numbers as the list", () => {
+    const list = api.getShoppingList();
+    expect(api.getShoppingSummary()).toEqual({ from: list.from, to: list.to, neededCount: list.neededCount, mealCount: list.mealCount });
+  });
+
+  it("leaves completed meals out", () => {
+    const before = api.getShoppingList().mealCount;
+    api.completeMeal(mealsOn(today)[0].id);
+    expect(api.getShoppingList().mealCount).toBe(before - 1);
+  });
+
+  it("returns a checked ingredient with only the shortfall when a later meal needs more", () => {
+    const onion = item("양파");
+    expect(onion.status).toBe("todo");
+    api.setItemChecked({}, onion.id, true);
+    expect(item("양파")).toMatchObject({ status: "checked", checked: true });
+
+    const target = addDays(today, 2);
+    api.addMeals(target, { meals: [{ recipeId: "r-bulgogi-set", servings: 2 }] });
+    const returned = item("양파");
+    expect(returned.status).toBe("returned");
+    expect(returned.checked).toBe(false);
+    expect(returned.shortfall).toEqual([{ quantity: 1, unit: "개" }]);
+    expect(returned.covered).toEqual(onion.amounts);
+    expect(returned.returnedSources).toEqual([expect.objectContaining({ date: target, recipeId: "r-bulgogi-set", reason: "new_meal" })]);
+    const list = api.getShoppingList();
+    expect(list.returnedCount).toBe(1);
+    expect(list.neededCount).toBe(list.items.filter((i) => i.status !== "checked").length);
+    // The other ingredients of the new meal are plain todo; only the checked one returned.
+    expect(item("간장").status).toBe("todo");
+  });
+
+  it("returns for extra servings, and checking again covers everything", () => {
+    const onion = item("양파");
+    api.setItemChecked({}, onion.id, true);
+    const jeyuk = mealsOn(today)[0];
+    api.updateMeal(jeyuk.id, { servings: 4 });
+    expect(item("양파")).toMatchObject({ status: "returned" });
+    expect(item("양파").returnedSources[0].reason).toBe("more_servings");
+    api.setItemChecked({}, onion.id, true);
+    expect(item("양파").status).toBe("checked");
+  });
+
+  it("shows an ingredient without a quantity as 새 식단에도 필요 after a new meal", () => {
+    const state = createSeed();
+    const doenjang = state.recipes.find((r) => r.id === "r-doenjang")!;
+    doenjang.ingredients.push({ ...doenjang.ingredients[0], id: "ing-none", name: "후춧가루", ingredientId: "ing-pepper", quantity: null, unit: null });
+    const bulgogi = state.recipes.find((r) => r.id === "r-bulgogi-set")!;
+    bulgogi.ingredients.push({ ...bulgogi.ingredients[0], id: "ing-none-2", name: "후춧가루", ingredientId: "ing-pepper", quantity: null, unit: null });
+    resetDb(state);
+    api.setItemChecked({}, item("후춧가루").id, true);
+    expect(item("후춧가루").status).toBe("checked");
+    api.addMeals(addDays(today, 2), { meals: [{ recipeId: "r-bulgogi-set", servings: 1 }] });
+    const pepper = item("후춧가루");
+    expect(pepper.status).toBe("returned");
+    expect(pepper.shortfall.every((a) => a.quantity === null)).toBe(true);
+  });
+
+  it("answers 404 for an item that is not in the range", () => {
+    expect(errorOf(() => api.setItemChecked({}, "nope", true)).status).toBe(404);
+  });
+});
+
+describe("substitutes (F-06)", () => {
   it("uses ingredient master IDs as stable item keys", () => {
     const recipe = api.getRecipe("r-jeyuk", DEMO);
     const onion = recipe.ingredients.find((i) => i.name === "양파")!;
-    expect(itemId("양파")).toBe(onion.ingredientId);
-    expect(api.getRecipe("r-doenjang", DEMO).ingredients.find((i) => i.name === "양파")?.ingredientId).toBe(onion.ingredientId);
-  });
-
-  it("keeps the checked state of items that remain needed", () => {
-    const onionId = itemId("양파");
-    api.setItemChecked(weekStart, onionId, true);
-    api.setDayMeal(todayISO(), { mainRecipeId: "r-jeyuk", sideRecipeIds: [], servings: 2 });
-    const onion = api.getShoppingList(weekStart).items.find((i) => i.id === onionId);
-    expect(onion?.checked).toBe(true);
+    expect(item("양파").id).toBe(onion.ingredientId);
   });
 
   it("applies a substitute to one recipe only and preserves other usages", () => {
-    const greenOnionId = itemId("대파");
-    const list = api.getShoppingList(weekStart);
-    const greenOnion = list.items.find((i) => i.id === greenOnionId)!;
+    const greenOnion = item("대파");
     expect(greenOnion.sources.length).toBeGreaterThan(1);
-
-    const options = api.getSubstituteOptions(weekStart, greenOnionId);
-    const target = options.targets[0];
+    const target = api.getSubstituteOptions({}, greenOnion.id).targets[0];
     const candidate = target.candidates.find((c) => c.name === "쪽파")!;
-    const after = api.applySubstitute(weekStart, greenOnionId, {
-      entryId: target.entryId,
-      recipeId: target.recipeId,
-      candidateId: candidate.id,
-    });
+    const after = api.applySubstitute({}, greenOnion.id, { entryId: target.entryId, recipeId: target.recipeId, candidateId: candidate.id });
 
     const replaced = after.items.find((i) => i.name === "쪽파")!;
     expect(replaced.substituteFor).toEqual([expect.objectContaining({ recipeId: target.recipeId, originalName: "대파" })]);
-    const remaining = after.items.find((i) => i.id === greenOnionId)!;
+    const remaining = after.items.find((i) => i.id === greenOnion.id)!;
     expect(remaining.sources).toHaveLength(greenOnion.sources.length - 1);
-    expect(remaining.sources.some((s) => s.entryId === target.entryId && s.recipeId === target.recipeId)).toBe(false);
   });
 
-  it("requires confirmation for uncertain substitutes", () => {
-    const creamId = itemId("생크림");
-    const options = api.getSubstituteOptions(weekStart, creamId);
-    const target = options.targets[0];
+  it("refuses a substitute for a completed meal with 409 and an unknown candidate with 404", () => {
+    const greenOnion = item("대파");
+    const target = api.getSubstituteOptions({}, greenOnion.id).targets[0];
+    expect(errorOf(() => api.applySubstitute({}, greenOnion.id, { entryId: target.entryId, candidateId: "nope" })).status).toBe(404);
+    api.completeMeal(target.entryId);
+    expect(errorOf(() => api.applySubstitute({}, greenOnion.id, { entryId: target.entryId, candidateId: target.candidates[0].id })).status).toBe(409);
+  });
+
+  it("requires confirmation for uncertain substitutes (422 confirmedUncertain)", () => {
+    const cream = item("생크림");
+    const target = api.getSubstituteOptions({}, cream.id).targets[0];
     const uncertain = target.candidates.find((c) => c.uncertain)!;
     const request = { entryId: target.entryId, recipeId: target.recipeId, candidateId: uncertain.id };
-    expect(() => api.applySubstitute(weekStart, creamId, request)).toThrowError(/확인/);
-    const after = api.applySubstitute(weekStart, creamId, { ...request, confirmedUncertain: true });
+    const error = errorOf(() => api.applySubstitute({}, cream.id, request));
+    expect(error.status).toBe(422);
+    expect(error.body.fieldErrors).toHaveProperty("confirmedUncertain");
+    const after = api.applySubstitute({}, cream.id, { ...request, confirmedUncertain: true });
     expect(after.items.find((i) => i.name === "무가당 두유")?.amounts).toEqual([{ quantity: null, unit: "ml" }]);
+  });
+
+  it("drops the original ingredient's check of that meal when the substitute is applied", () => {
+    const greenOnion = item("대파");
+    api.setItemChecked({}, greenOnion.id, true);
+    const target = api.getSubstituteOptions({}, greenOnion.id).targets[0];
+    const candidate = target.candidates[0];
+    const after = api.applySubstitute({}, greenOnion.id, { entryId: target.entryId, candidateId: candidate.id, confirmedUncertain: true });
+    expect(after.items.find((i) => i.name === candidate.name)?.status).toBe("todo");
   });
 });
 
@@ -196,10 +367,10 @@ describe("side dishes (F-04)", () => {
     expect(() => api.linkSideDish("r-jeyuk", "r-review-1")).toThrowError(/저장된 레시피/);
   });
 
-  it("keeps confirmed meals when the link changes", () => {
-    const entry = api.getWeeklyPlan(weekStart).entries.find((e) => e.mainRecipe.id === "r-jeyuk")!;
-    api.unlinkSideDish("r-jeyuk", entry.sideRecipes[0]?.id ?? "none");
-    expect(api.getWeeklyPlan(weekStart).entries.find((e) => e.id === entry.id)).toEqual(entry);
+  it("keeps planned meals when the link changes", () => {
+    const before = api.getMonthPlan(todayISO().slice(0, 7));
+    api.unlinkSideDish("r-jeyuk", "r-doenjang");
+    expect(api.getMonthPlan(todayISO().slice(0, 7))).toEqual(before);
   });
 
   it("recommends only saved side/soup recipes, linked ones first", () => {

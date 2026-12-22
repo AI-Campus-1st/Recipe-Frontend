@@ -61,11 +61,11 @@ test("sign up → log out → log in (with return to the guarded page) → log o
   await page.getByLabel(/^비밀번호/).fill("password123");
   await page.getByRole("button", { name: "로그인" }).click();
   await expect(page).toHaveURL(/\/meals\/shopping$/);
-  await expect(page.getByRole("region", { name: "장보기 요약" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "요약" })).toBeVisible();
 
   // The session survives a reload.
   await page.reload();
-  await expect(page.getByRole("region", { name: "장보기 요약" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "요약" })).toBeVisible();
 
   await logoutFromMy(page);
   await expect(page.getByRole("link", { name: "로그인" })).toBeVisible();
@@ -86,7 +86,7 @@ test("sign-up reports a taken username", async ({ page }) => {
 test("an expired access token is refreshed and the guarded screen still loads", async ({ page }) => {
   await startSignedIn(page, { expiresAt: Math.floor(Date.now() / 1000) - 60 });
   await freshStart(page, "/meals");
-  await expect(page.getByRole("list", { name: "날짜별 식단" })).toBeVisible();
+  await expect(page.getByRole("grid")).toBeVisible();
   // The renewed session replaces the expired one (the guarded screen renders while the refresh is in flight).
   await expect
     .poll(() => page.evaluate(() => JSON.parse(window.localStorage.getItem("recipe.auth.session") ?? "null")?.expiresAt ?? 0))

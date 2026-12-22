@@ -135,3 +135,35 @@ describe("Modal", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+describe("Modal and toasts", () => {
+  it("closes toasts that are still showing when a sheet opens", async () => {
+    const { ToastProvider, useToast } = await import("@/components/Toast");
+    function Page() {
+      const toast = useToast();
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => toast.show({ type: "success", message: "요리를 기록했어요." })}>
+            알림
+          </button>
+          <button type="button" onClick={() => setOpen(true)}>
+            열기
+          </button>
+          <Modal open={open} onClose={() => setOpen(false)} title="시트" />
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <Page />
+      </ToastProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "알림" }));
+    expect(screen.getByText("요리를 기록했어요.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "열기" }));
+    expect(await screen.findByRole("dialog", { name: "시트" })).toBeInTheDocument();
+    expect(screen.queryByText("요리를 기록했어요.")).not.toBeInTheDocument();
+  });
+});

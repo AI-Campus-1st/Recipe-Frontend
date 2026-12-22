@@ -1,5 +1,6 @@
 import { delay, http, HttpResponse, type HttpResponseResolver } from "msw";
 import type {
+  AddMealsRequest,
   ApplySubstituteRequest,
   AuthCredentials,
   CookingLogCreateRequest,
@@ -10,8 +11,9 @@ import type {
   RecipeSortKey,
   RefreshRequest,
   RevisionRequest,
-  SetDayMealRequest,
+  ShoppingRangeQuery,
   SideDishRecommendationRequest,
+  UpdateMealRequest,
 } from "@/lib/api/contracts";
 import { API_BASE_URL } from "@/lib/api/client";
 import * as auth from "./auth";
@@ -55,6 +57,14 @@ async function body<T>(request: Request): Promise<T> {
   } catch {
     return {} as T;
   }
+}
+
+/** `?from=&to=` of the shopping routes; absent params fall back to the server defaults. */
+function rangeOf(request: Request): ShoppingRangeQuery {
+  const params = new URL(request.url).searchParams;
+  const from = params.get("from");
+  const to = params.get("to");
+  return { ...(from ? { from } : {}), ...(to ? { to } : {}) };
 }
 
 export const handlers = [
@@ -179,31 +189,28 @@ export const handlers = [
     ),
   ),
 
-  /* Meal plans */
-  http.get(url("/meal-plans/weeks/:weekStart"), route(({ params }) => HttpResponse.json(api.getWeeklyPlan(String(params.weekStart))))),
-  http.get(url("/meal-plans/months/:month"), route(({ params }) => HttpResponse.json(api.getMonthSummary(String(params.month))))),
-  http.get(url("/meal-plans/entries/:id"), route(({ params }) => HttpResponse.json(api.getMealDetail(String(params.id))))),
+  /* Meal plans (API_SPEC.md §4) */
+  http.get(url("/meal-plans/months/:month"), route(({ params }) => HttpResponse.json(api.getMonthPlan(String(params.month))))),
   http.post(
-    url("/meal-plans/entries/:id/complete"),
-    route(({ params }) => HttpResponse.json(api.completeMeal(String(params.id)))),
+    url("/meal-plans/days/:date/meals"),
+    route(async ({ params, request }) =>
+      HttpResponse.json(api.addMeals(String(params.date), await body<AddMealsRequest>(request)), { status: 201 }),
+    ),
   ),
-  http.get(url("/meals/today"), route(() => HttpResponse.json(api.getTodayMeals()))),
-  /* MEAL-001: manual day meal and completion undo */
-  http.put(
-    url("/meal-plans/days/:date"),
-    route(async ({ params, request }) => HttpResponse.json(api.setDayMeal(String(params.date), await body<SetDayMealRequest>(request)))),
+  http.patch(
+    url("/meal-plans/entries/:id"),
+    route(async ({ params, request }) => HttpResponse.json(api.updateMeal(String(params.id), await body<UpdateMealRequest>(request)))),
   ),
   http.delete(
-    url("/meal-plans/days/:date"),
+    url("/meal-plans/entries/:id"),
     route(({ params }) => {
-      api.clearDayMeal(String(params.date));
+      api.removeMeal(String(params.id));
       return new HttpResponse(null, { status: 204 });
     }),
   ),
-  http.delete(
-    url("/meal-plans/entries/:id/complete"),
-    route(({ params }) => HttpResponse.json(api.uncompleteMeal(String(params.id)))),
-  ),
+  http.post(url("/meal-plans/entries/:id/complete"), route(({ params }) => HttpResponse.json(api.completeMeal(String(params.id))))),
+  http.delete(url("/meal-plans/entries/:id/complete"), route(({ params }) => HttpResponse.json(api.uncompleteMeal(String(params.id))))),
+  http.get(url("/meals/today"), route(() => HttpResponse.json(api.getTodayMeals()))),
   http.put(
     url("/cooking-logs/:id/review"),
     route(async ({ params, request }) => {
@@ -212,31 +219,27 @@ export const handlers = [
     }),
   ),
 
-  /* Shopping list */
-  http.get(url("/shopping-lists/summary"), route(() => HttpResponse.json(api.getShoppingSummary()))),
-  http.get(url("/shopping-lists/:weekStart"), route(({ params }) => HttpResponse.json(api.getShoppingList(String(params.weekStart))))),
+  /* Shopping list (API_SPEC.md §6): every route takes ?from=&to= */
+  http.get(url("/shopping-lists/summary"), route(({ request }) => HttpResponse.json(api.getShoppingSummary(rangeOf(request))))),
+  http.get(url("/shopping-lists"), route(({ request }) => HttpResponse.json(api.getShoppingList(rangeOf(request))))),
   http.patch(
-    url("/shopping-lists/:weekStart/items/:itemId"),
+    url("/shopping-lists/items/:itemId"),
     route(async ({ params, request }) => {
       const { checked } = await body<{ checked: boolean }>(request);
-      return HttpResponse.json(api.setItemChecked(String(params.weekStart), decodeURIComponent(String(params.itemId)), !!checked));
+      return HttpResponse.json(api.setItemChecked(rangeOf(request), decodeURIComponent(String(params.itemId)), !!checked));
     }),
   ),
   http.get(
-    url("/shopping-lists/:weekStart/items/:itemId/substitutes"),
-    route(({ params }) =>
-      HttpResponse.json(api.getSubstituteOptions(String(params.weekStart), decodeURIComponent(String(params.itemId)))),
+    url("/shopping-lists/items/:itemId/substitutes"),
+    route(({ params, request }) =>
+      HttpResponse.json(api.getSubstituteOptions(rangeOf(request), decodeURIComponent(String(params.itemId)))),
     ),
   ),
   http.post(
-    url("/shopping-lists/:weekStart/items/:itemId/substitutes/apply"),
+    url("/shopping-lists/items/:itemId/substitutes/apply"),
     route(async ({ params, request }) =>
       HttpResponse.json(
-        api.applySubstitute(
-          String(params.weekStart),
-          decodeURIComponent(String(params.itemId)),
-          await body<ApplySubstituteRequest>(request),
-        ),
+        api.applySubstitute(rangeOf(request), decodeURIComponent(String(params.itemId)), await body<ApplySubstituteRequest>(request)),
       ),
     ),
   ),

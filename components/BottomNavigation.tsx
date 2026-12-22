@@ -25,7 +25,7 @@ const ITEMS: NavItem[] = [
 
 /** Screens that need the whole viewport (recipe detail, add, cooking, login/sign-up) have no tab bar. */
 export function isBottomNavHidden(path: string): boolean {
-  return /^\/recipes\/[^/]+/.test(path) || path.startsWith("/cook") || path === "/login" || path === "/signup";
+  return /^\/recipes\/[^/]+/.test(path) || path === "/login" || path === "/signup";
 }
 
 export function BottomNavigation() {
@@ -52,7 +52,7 @@ export function BottomNavigation() {
                 )}
               >
                 {item.primary ? (
-                  <span className="flex size-12 items-center justify-center rounded-full bg-primary text-accent shadow-fab">
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-accent shadow-fab">
                     <Icon className="size-5"  aria-hidden />
                   </span>
                 ) : (

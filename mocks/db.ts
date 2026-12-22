@@ -1,6 +1,6 @@
 import type { RecipeCategory, RecipeIngredient, RecipeStatus, Unit } from "@/lib/api/contracts";
-import { addDays, startOfWeek, todayISO, weekDates } from "@/lib/date";
-import { normalizeIngredientName } from "@/services/shopping";
+import { addDays, startOfWeek, todayISO } from "@/lib/date";
+import { normalizeIngredientName, type CheckRecord } from "@/services/shopping";
 import { COMMUNITY_RECIPES, SAVED_RECIPES, SEED_STATS, type RecipeSeedStats } from "./fixtures";
 
 /** In-memory state of the mock backend. Persisted to localStorage in the browser (dev only). */
@@ -32,12 +32,14 @@ export interface DbRecipe {
   attempts: number;
 }
 
+/** One planned recipe on one date (API_SPEC.md §4: date + recipe = one row, unique per user). */
 export interface DbEntry {
   id: string;
   date: string;
-  mainRecipeId: string;
-  sideRecipeIds: string[];
+  recipeId: string;
   servings: number;
+  /** Order within the day (new rows go last, a moved row goes last on its new date). */
+  position: number;
   completedAt: string | null;
   cookingLogId: string | null;
 }
@@ -102,8 +104,8 @@ export interface DbState {
   entries: DbEntry[];
   logs: DbLog[];
   substitutions: DbSubstitution[];
-  /** `${weekStart}:${itemId}` */
-  checked: string[];
+  /** What shopping checks covered, per meal entry, ingredient and unit dimension (API_SPEC.md §6). */
+  checks: CheckRecord[];
   seq: number;
 }
 
@@ -113,7 +115,8 @@ export const DEMO_ACCOUNT: DbAccount = { id: "u-demo", username: "demo_cook", pa
 /** Seeded owner of the recipes in `COMMUNITY_RECIPES`: public to everyone, never part of the demo user's meals. */
 export const COMMUNITY_ACCOUNT: DbAccount = { id: "u-kim", username: "cook_kim", password: "password123" };
 
-const STORAGE_KEY = "recipe-app-mock-db-v3";
+export const MOCK_DB_STORAGE_KEY = "recipe-app-mock-db-v4";
+const STORAGE_KEY = MOCK_DB_STORAGE_KEY;
 
 let state: DbState | null = null;
 
@@ -179,7 +182,7 @@ export interface SeedOptions {
 }
 
 export function createSeed({ now = new Date(), empty = false }: SeedOptions = {}): DbState {
-  const base: DbState = { accounts: [DEMO_ACCOUNT, COMMUNITY_ACCOUNT], reactions: [], ingredients: [], recipes: [], entries: [], logs: [], substitutions: [], checked: [], seq: 100 };
+  const base: DbState = { accounts: [DEMO_ACCOUNT, COMMUNITY_ACCOUNT], reactions: [], ingredients: [], recipes: [], entries: [], logs: [], substitutions: [], checks: [], seq: 100 };
   if (empty) return base;
 
   const createdAt = new Date(now.getTime() - 7 * 86400000).toISOString();
@@ -231,26 +234,19 @@ export function createSeed({ now = new Date(), empty = false }: SeedOptions = {}
 
   const today = todayISO(now);
   const weekStart = startOfWeek(today);
+  // Offsets from today, so the calendar and the shopping ranges always have upcoming meals; one past day was never cooked.
   const plan: Array<[number, string, string[], number]> = [
-    [0, "r-jeyuk", ["r-spinach"], 2],
-    [1, "r-doenjang", ["r-egg-roll"], 2],
+    [-2, "r-doenjang", [], 2],
+    [0, "r-jeyuk", ["r-doenjang", "r-egg-roll"], 2],
+    [1, "r-kimchi-rice", ["r-cucumber"], 1],
     [3, "r-cream-pasta", [], 1],
     [5, "r-dakgalbi", ["r-cucumber"], 2],
   ];
-  const usedOffsets = new Set(plan.map(([offset]) => offset));
-  const todayOffset = weekDates(weekStart).indexOf(today);
-  if (!usedOffsets.has(todayOffset)) plan.push([todayOffset, "r-kimchi-rice", ["r-cucumber"], 1]);
 
   for (const [offset, mainRecipeId, sideRecipeIds, servings] of plan) {
-    const date = addDays(weekStart, offset);
-    base.entries.push({
-      id: `m-${date}`,
-      date,
-      mainRecipeId,
-      sideRecipeIds,
-      servings,
-      completedAt: null,
-      cookingLogId: null,
+    const date = addDays(today, offset);
+    [mainRecipeId, ...sideRecipeIds].forEach((recipeId, position) => {
+      base.entries.push({ id: `m-${date}-${recipeId}`, date, recipeId, servings, position, completedAt: null, cookingLogId: null });
     });
   }
 
@@ -263,18 +259,10 @@ export function createSeed({ now = new Date(), empty = false }: SeedOptions = {}
   ];
   for (const [offset, mainRecipeId, rating, memo] of history) {
     const date = addDays(prevWeek, offset);
-    const entryId = `m-${date}`;
+    const entryId = `m-${date}-${mainRecipeId}`;
     const logId = `log-${date}`;
     const completedAt = new Date(`${date}T19:30:00`).toISOString();
-    base.entries.push({
-      id: entryId,
-      date,
-      mainRecipeId,
-      sideRecipeIds: [],
-      servings: 2,
-      completedAt,
-      cookingLogId: logId,
-    });
+    base.entries.push({ id: entryId, date, recipeId: mainRecipeId, servings: 2, position: 0, completedAt, cookingLogId: logId });
     base.logs.push({ id: logId, entryId, recipeId: mainRecipeId, mealDate: date, completedAt, rating, memo });
   }
 

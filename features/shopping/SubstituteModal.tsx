@@ -9,26 +9,27 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { useToast } from "@/components/Toast";
 import { cn } from "@/lib/cn";
 import { errorMessage } from "@/lib/api/client";
-import type { ISODate, ShoppingItem, SubstituteCandidate, SubstituteTarget } from "@/lib/api/contracts";
+import type { ShoppingItem, SubstituteCandidate, SubstituteTarget } from "@/lib/api/contracts";
 import { formatDateWithWeekday } from "@/lib/date";
 import { formatQuantity, recipeTitle } from "@/lib/format";
 import { useApplySubstitute, useSubstituteOptions } from "./hooks";
+import type { ShoppingRangeKey } from "./range";
 
 interface SubstituteModalProps {
-  weekStart: ISODate;
+  range: ShoppingRangeKey;
   item: ShoppingItem | null;
   onClose: () => void;
 }
 
 const targetKey = (t: Pick<SubstituteTarget, "entryId" | "recipeId">) => `${t.entryId}:${t.recipeId}`;
 
-export function SubstituteModal({ weekStart, item, onClose }: SubstituteModalProps) {
+export function SubstituteModal({ range, item, onClose }: SubstituteModalProps) {
   const presence = useModalPresence(item);
   if (!presence.value) return null;
   return (
     <SubstituteModalBody
       key={presence.value.id}
-      weekStart={weekStart}
+      range={range}
       item={presence.value}
       onClose={onClose}
       open={presence.open}
@@ -38,15 +39,15 @@ export function SubstituteModal({ weekStart, item, onClose }: SubstituteModalPro
 }
 
 function SubstituteModalBody({
-  weekStart,
+  range,
   item,
   onClose,
   open,
   onExited,
-}: { weekStart: ISODate; item: ShoppingItem; onClose: () => void } & ModalPresenceProps) {
+}: { range: ShoppingRangeKey; item: ShoppingItem; onClose: () => void } & ModalPresenceProps) {
   const toast = useToast();
-  const options = useSubstituteOptions(weekStart, item.id);
-  const apply = useApplySubstitute(weekStart);
+  const options = useSubstituteOptions(range, item.id);
+  const apply = useApplySubstitute(range);
   const [selectedTarget, setSelectedTarget] = useState<string | null>(null);
   const [candidateId, setCandidateId] = useState<string | null>(null);
   const [confirmedUncertain, setConfirmedUncertain] = useState(false);

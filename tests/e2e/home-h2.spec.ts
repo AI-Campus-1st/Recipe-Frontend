@@ -6,7 +6,7 @@ import { startSignedIn } from "./auth-session";
 test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
 
 const TODAY = "2026-12-22"; // Tuesday
-const DB_KEY = "recipe-app-mock-db-v3";
+const DB_KEY = "recipe-app-mock-db-v4";
 
 /** `SHOT_DIR=docs/refs/... pnpm test:e2e` also writes the phone screenshots used in the PR. */
 async function shot(page: Page, name: string) {
@@ -14,7 +14,7 @@ async function shot(page: Page, name: string) {
   if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
 }
 
-type Db = { entries: Array<{ id: string; date: string; mainRecipeId: string; sideRecipeIds: string[] }>; logs: Array<Record<string, unknown>> };
+type Db = { entries: Array<{ id: string; date: string; recipeId: string; completedAt: string | null; cookingLogId: string | null }>; logs: Array<Record<string, unknown>> };
 
 /** Reseeds the mock database, then edits it in localStorage and reloads (no `?scenario=`, which would reseed again). */
 async function startWith(page: Page, path: string, edit?: (db: Db) => void) {
@@ -33,15 +33,16 @@ async function startWith(page: Page, path: string, edit?: (db: Db) => void) {
   await page.goto(path);
 }
 
+/** The seed has three meals today (제육볶음, 된장찌개, 계란말이); this completes 된장찌개 with its one log. */
 const threeMeals = (db: Db) => {
-  const entry = db.entries.find((e) => e.date === "2026-12-22")!;
-  entry.mainRecipeId = "r-jeyuk";
-  entry.sideRecipeIds = ["r-doenjang", "r-egg-roll"];
-  db.logs.push({ id: "log-today", entryId: null, userId: "u-demo", recipeId: "r-doenjang", mealDate: "2026-12-22", completedAt: "2026-12-22T09:00:00.000Z", rating: null, memo: null });
+  const entry = db.entries.find((e) => e.date === "2026-12-22" && e.recipeId === "r-doenjang")!;
+  entry.completedAt = "2026-12-22T09:00:00.000Z";
+  entry.cookingLogId = "log-today";
+  db.logs.push({ id: "log-today", entryId: entry.id, recipeId: "r-doenjang", mealDate: "2026-12-22", completedAt: entry.completedAt, rating: null, memo: null });
 };
 const noMealWithLog = (db: Db) => {
   db.entries = db.entries.filter((e) => e.date !== "2026-12-22");
-  db.logs = [{ id: "log-latest", entryId: null, userId: "u-demo", recipeId: "r-doenjang", mealDate: "2026-12-20", completedAt: "2026-12-20T19:00:00.000Z", rating: 4, memo: "두부 더 넣기" }];
+  db.logs = [{ id: "log-latest", entryId: null, recipeId: "r-doenjang", mealDate: "2026-12-20", completedAt: "2026-12-20T19:00:00.000Z", rating: 4, memo: "두부 더 넣기" }];
 };
 const noMealNoLog = (db: Db) => {
   db.entries = db.entries.filter((e) => e.date !== "2026-12-22");
@@ -70,7 +71,8 @@ test("home a: today's meals as rows; 기록하기 opens the cooking-log sheet, n
   await expect(page).toHaveURL(/\/$/);
   const sheet = page.getByRole("dialog", { name: "요리 기록 남기기" });
   await expect(sheet).toBeVisible();
-  await sheet.getByRole("button", { name: "기록 저장" }).click();
+  await sheet.getByRole("radio", { name: "4점" }).click();
+  await sheet.getByRole("button", { name: "기록하기" }).click();
   await expect(meals.getByText("12/22 (화) · 2/3 완료")).toBeVisible();
   await shot(page, "01b-home-a-after-record");
 });
@@ -133,14 +135,14 @@ test("식단 tab: [캘린더 | 장보기 N] switch at one place on both sides; o
   const switcher = page.getByRole("navigation", { name: "식단 보기" });
   await expect(nav.getByRole("link", { name: "식단" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("button", { name: "뒤로 가기" })).toHaveCount(0);
-  await expect(page.getByRole("list", { name: "날짜별 식단" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "12월 22일 식단" }).getByRole("listitem")).toHaveCount(3);
   const calendarBox = (await switcher.boundingBox())!;
   await page.evaluate(() => document.fonts.ready);
   await shot(page, "07-meals-calendar");
 
   await switcher.getByRole("link", { name: /^장보기/ }).click();
   await expect(page).toHaveURL(/\/meals\/shopping$/);
-  await expect(page.getByRole("region", { name: "장보기 요약" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "요약" })).toBeVisible();
   const shoppingBox = (await switcher.boundingBox())!;
   expect(shoppingBox).toEqual(calendarBox);
   await expect(nav.getByRole("link", { name: "식단" })).toHaveAttribute("aria-current", "page");
@@ -148,6 +150,8 @@ test("식단 tab: [캘린더 | 장보기 N] switch at one place on both sides; o
   await shot(page, "08-meals-shopping");
 
   await page.goto("/weekly");
+  await expect(page).toHaveURL(/\/meals$/);
+  await page.goto("/cook/m-2026-12-22-r-jeyuk");
   await expect(page).toHaveURL(/\/meals$/);
   await page.goto("/shopping");
   await expect(page).toHaveURL(/\/meals\/shopping$/);
