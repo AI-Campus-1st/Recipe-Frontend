@@ -133,16 +133,15 @@ function Body({ entry, onClose, onMoved, open, onExited }: { entry: MealEntry; o
               <Button variant="secondary" icon={<CalendarDays className="size-5" aria-hidden />} onClick={() => setMoving(true)} disabled={busy}>
                 날짜 옮기기
               </Button>
-              <Button
-                variant="ghost"
-                className="text-error"
-                icon={<Trash2 className="size-5" aria-hidden />}
+              <button
+                type="button"
                 onClick={removeFromDay}
-                loading={remove.isPending}
-                disabled={update.isPending}
+                disabled={busy}
+                className="inline-flex min-h-11 items-center justify-center gap-2 text-label font-bold text-error disabled:opacity-50"
               >
+                <Trash2 className="size-5" aria-hidden />
                 이 날에서 빼기
-              </Button>
+              </button>
             </>
           )}
           {error && (
