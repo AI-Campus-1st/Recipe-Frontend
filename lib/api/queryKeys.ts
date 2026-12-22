@@ -1,4 +1,4 @@
-import type { ISODate, RecipeListParams } from "./contracts";
+import type { RecipeListParams } from "./contracts";
 
 export const queryKeys = {
   recipes: (params: Omit<RecipeListParams, "offset">) => ["recipes", "list", params] as const,
@@ -6,15 +6,15 @@ export const queryKeys = {
   recipeLists: ["recipes", "list"] as const,
   recipe: (id: string) => ["recipes", "detail", id] as const,
   sideDishes: (recipeId: string) => ["recipes", "sideDishes", recipeId] as const,
-  week: (weekStart: ISODate) => ["mealPlans", "week", weekStart] as const,
   month: (month: string) => ["mealPlans", "month", month] as const,
   mealPlansAll: ["mealPlans"] as const,
-  meal: (entryId: string) => ["meal", entryId] as const,
-  mealAll: ["meal"] as const,
   today: ["today"] as const,
-  shopping: (weekStart: ISODate) => ["shopping", weekStart] as const,
+  shopping: (range: string) => ["shopping", "list", range] as const,
   shoppingAll: ["shopping"] as const,
-  substitutes: (weekStart: ISODate, itemId: string) => ["substitutes", weekStart, itemId] as const,
+  shoppingSummary: ["shopping", "summary"] as const,
+  substitutes: (range: string, itemId: string) => ["shopping", "substitutes", range, itemId] as const,
+  cookingLogs: ["cookingLogs"] as const,
+  mySummary: ["me", "summary"] as const,
   /* RECIPE-001 */
   units: ["units"] as const,
 };

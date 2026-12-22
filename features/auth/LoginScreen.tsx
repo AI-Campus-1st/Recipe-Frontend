@@ -13,7 +13,7 @@ import { useLogin } from "./hooks";
 import { useRedirectWhenSignedIn } from "./useRedirectWhenSignedIn";
 
 export function LoginScreen() {
-  const { next } = useRedirectWhenSignedIn();
+  const { next, reason } = useRedirectWhenSignedIn();
   const login = useLogin();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -42,7 +42,7 @@ export function LoginScreen() {
       error={formError}
       footer={
         <>
-          계정이 없나요? <InternalLink href={authHref(AUTH_ROUTES.signup, next)}>회원가입</InternalLink>
+          계정이 없나요? <InternalLink href={authHref(AUTH_ROUTES.signup, next, reason)}>회원가입</InternalLink>
         </>
       }
     >
@@ -61,6 +61,7 @@ export function LoginScreen() {
         label="비밀번호"
         required
         type="password"
+        revealable
         autoComplete="current-password"
         value={password}
         onChange={(event) => setPassword(event.target.value)}

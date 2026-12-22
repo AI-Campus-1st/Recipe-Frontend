@@ -1,4 +1,5 @@
 import { AUTH_API_PATHS, AUTH_REFRESH_LEEWAY_SECONDS } from "@/lib/auth/constants";
+import { markSessionExpired } from "@/lib/auth/prompts";
 import { clearAuthSession, getAuthSession, setAuthSession } from "@/lib/auth/session";
 import type { ApiErrorBody, ApiErrorCode, AuthSession } from "./contracts";
 
@@ -106,7 +107,10 @@ async function doRefresh(): Promise<boolean> {
     return true;
   } catch (error) {
     // A rejected refresh token ends the session; a network or server failure keeps it for a later retry.
-    if (error instanceof ApiError && error.status >= 400 && error.status < 500) clearAuthSession();
+    if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+      clearAuthSession();
+      markSessionExpired();
+    }
     return false;
   }
 }

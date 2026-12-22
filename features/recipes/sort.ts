@@ -5,8 +5,8 @@ export const RECIPE_SORTS = ["least_recent", "newest", "rating"] as const;
 export type RecipeSort = (typeof RECIPE_SORTS)[number];
 
 export const RECIPE_SORT_LABELS: Record<RecipeSort, string> = {
-  least_recent: "최근 조리 안 한 순",
-  newest: "최근 추가 순",
+  least_recent: "최근 요리 안 한 순",
+  newest: "최근 등록 순",
   rating: "별점 높은 순",
 };
 

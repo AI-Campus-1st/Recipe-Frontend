@@ -1,70 +1,91 @@
 @import "tailwindcss";
 
-/* Design tokens — docs/design/BASE.md §5. Do not redefine these values in components. */
+/*
+ * Design tokens (#26, unslop direction, owner decision 2026-12-22). Do not redefine these values in components.
+ * Colour roles: paper `canvas` (page) + white `surface` (cards, inputs, sheets) + hairline; text ink/body/muted (>= 4.5:1
+ * on paper and white). Deep green `primary` = CTAs, selected chips, grade S, active icons. Lime `accent` ONLY on a
+ * primary (deep green) fill: ＋ glyph, grade-S letter, progress fill, filter-count badge, hero stars (1.4:1 on white).
+ * `primary-soft` is the single soft green (notice, active tab). `warning`/`error` are muted and status-only, each with
+ * a soft fill. Button colours: docs/refs/screens-2026-12-22/button-colour-decision.md (option A, #19).
+ * Contrast: white on primary 6.45:1; lime on primary 4.60:1; muted on paper 4.9:1; warning/error text on their soft fill >= 4.5:1.
+ * Type scale: 12/13/15/17/22/28, weights 400/500/700 (`font-semibold` = 700). Spacing: Tailwind's 4px grid.
+ * Radii: card 16 (lg), control 12 (md), chip 10 (chip), tag/thumb 6 (sm), sheet 20 (xl). Depth: surface steps + hairlines;
+ * shadows: `shadow-fab` on the centre ＋ button and `shadow-lift` on the cards that overlap a green field's curved edge (UI-008).
+ */
 @theme {
   --color-*: initial;
-  --color-primary: #7ff518;
-  --color-primary-hover: #6be600;
-  --color-primary-active: #59c900;
-  --color-primary-soft: #f0fce7;
-  --color-primary-disabled: #ddf6c7;
-  --color-on-primary: #19210f;
-  --color-secondary: #385634;
-  --color-canvas: #ffffff;
+  --color-primary: #2f6b2a;
+  --color-primary-hover: #285b24;
+  --color-primary-active: #204b1d;
+  --color-primary-soft: #e8f1df;
+  --color-primary-disabled: #c9d6c6;
+  --color-on-primary: #ffffff;
+  --color-accent: #7ff518;
+  --color-on-accent: #19210f;
+  --color-secondary: #2f6b2a;
+  --color-canvas: #f6f5f0;
   --color-surface: #ffffff;
-  --color-surface-soft: #f6f8f3;
-  --color-surface-strong: #edf1e8;
-  --color-ink: #20251d;
-  --color-body: #50574c;
-  --color-muted: #7b8275;
-  --color-hairline: #e0e5da;
-  --color-border-strong: #bcc5b5;
-  --color-success: #267a35;
-  --color-warning: #a65a00;
-  --color-error: #b42318;
-  --color-info: #2563eb;
-  --color-scrim: rgb(32 37 29 / 0.5);
+  --color-surface-soft: #f0efe7;
+  --color-surface-strong: #e6e4d9;
+  --color-ink: #1d221b;
+  --color-body: #4d554a;
+  --color-muted: #667061;
+  --color-hairline: rgb(29 34 27 / 0.09);
+  --color-border-strong: #b8bcae;
+  --color-success: #2f6b2a;
+  --color-warning: #8a5a0a;
+  --color-warning-soft: #f6eedb;
+  --color-error: #a3362b;
+  --color-error-soft: #f7e9e6;
+  --color-info: #2f6b2a;
+  --color-scrim: rgb(29 34 27 / 0.4);
   --color-white: #ffffff;
   --color-transparent: transparent;
   --color-current: currentColor;
 
-  --font-sans: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", system-ui, sans-serif;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 700;
+  --font-weight-bold: 700;
 
   --text-display: 28px;
   --text-display--line-height: 1.25;
   --text-display--font-weight: 700;
-  --text-heading-lg: 24px;
+  --text-heading-lg: 22px;
   --text-heading-lg--line-height: 1.3;
   --text-heading-lg--font-weight: 700;
-  --text-heading-md: 20px;
-  --text-heading-md--line-height: 1.35;
-  --text-heading-md--font-weight: 600;
-  --text-heading-sm: 18px;
+  --text-heading-md: 17px;
+  --text-heading-md--line-height: 1.4;
+  --text-heading-md--font-weight: 700;
+  --text-heading-sm: 17px;
   --text-heading-sm--line-height: 1.4;
-  --text-heading-sm--font-weight: 600;
-  --text-body-lg: 16px;
-  --text-body-lg--line-height: 1.5;
-  --text-body-md: 14px;
-  --text-body-md--line-height: 1.45;
+  --text-heading-sm--font-weight: 700;
+  --text-body-lg: 15px;
+  --text-body-lg--line-height: 1.55;
+  --text-body-md: 13px;
+  --text-body-md--line-height: 1.55;
   --text-caption: 12px;
-  --text-caption--line-height: 1.4;
+  --text-caption--line-height: 1.5;
   --text-label: 13px;
-  --text-label--line-height: 1.35;
-  --text-label--font-weight: 600;
+  --text-label--line-height: 1.4;
+  --text-label--font-weight: 500;
   --text-button: 15px;
   --text-button--line-height: 1.3;
-  --text-button--font-weight: 600;
-  --text-badge: 11px;
+  --text-button--font-weight: 500;
+  --text-badge: 12px;
   --text-badge--line-height: 1.2;
-  --text-badge--font-weight: 600;
+  --text-badge--font-weight: 500;
 
-  --radius-sm: 8px;
+  --radius-sm: 6px;
+  --radius-chip: 10px;
   --radius-md: 12px;
   --radius-lg: 16px;
-  --radius-xl: 24px;
+  --radius-xl: 20px;
   --radius-full: 9999px;
 
-  --shadow-overlay: 0 4px 16px rgba(32, 37, 29, 0.1);
+  --shadow-fab: 0 4px 12px rgb(29 34 27 / 0.18);
+  --shadow-lift: 0 6px 20px rgb(27 36 25 / 0.14);
+  --ease-ui: cubic-bezier(0.2, 0, 0, 1);
 
   /* Active Medium Profile: Web App in Mobile Dimensions */
   --app-max-width: 430px;
@@ -127,14 +148,29 @@
     -webkit-text-size-adjust: 100%;
   }
   body {
-    background: var(--color-surface-soft);
+    background: var(--color-canvas);
     color: var(--color-body);
     font-family: var(--font-sans);
-    font-size: var(--text-body-md);
-    line-height: var(--text-body-md--line-height);
+    font-size: var(--text-body-lg);
+    line-height: var(--text-body-lg--line-height);
+    letter-spacing: 0;
+    /* Korean: break between words, not inside them; very long tokens (URLs) may still wrap. */
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
   :focus-visible {
-    outline: 2px solid var(--color-secondary);
+    outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
+}
+
+/* One icon set (lucide): 1.5 stroke everywhere (overrides the per-icon `stroke-width` attribute). */
+svg.lucide {
+  stroke-width: 1.5;
 }

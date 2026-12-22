@@ -52,13 +52,13 @@ export function Tooltip({ label, children }: TooltipProps) {
         onBlur={() => setOpen(false)}
         className="-my-3 flex size-11 items-center justify-center rounded-full text-muted hover:text-secondary"
       >
-        <HelpCircle className="size-4" aria-hidden />
+        <HelpCircle className="size-5" aria-hidden />
       </button>
       {open && (
         <span
           id={id}
           role="tooltip"
-          className="absolute top-full left-1/2 z-10 mt-1 w-max max-w-60 -translate-x-1/2 rounded-sm bg-ink px-3 py-2 text-caption text-white shadow-overlay"
+          className="absolute top-full left-1/2 z-10 mt-1 w-max max-w-60 -translate-x-1/2 rounded-sm bg-ink px-3 py-2 text-caption text-white"
         >
           {children}
         </span>

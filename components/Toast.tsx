@@ -18,6 +18,8 @@ interface ToastItem extends ToastOptions {
 
 interface ToastContextValue {
   show: (options: ToastOptions) => void;
+  /** Closes every visible toast (a sheet opening should not sit under an old message). */
+  dismissAll: () => void;
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -54,12 +56,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [dismiss],
   );
 
+  const dismissAll = useCallback(() => {
+    timers.current.forEach((timer) => clearTimeout(timer));
+    timers.current.clear();
+    setToasts([]);
+  }, []);
+
   useEffect(() => {
     const map = timers.current;
     return () => map.forEach((timer) => clearTimeout(timer));
   }, []);
 
-  const value = useMemo(() => ({ show }), [show]);
+  const value = useMemo(() => ({ show, dismissAll }), [show, dismissAll]);
 
   return (
     <ToastContext.Provider value={value}>
@@ -85,14 +93,14 @@ function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
   return (
     <div
       role={toast.type === "error" ? "alert" : "status"}
-      className="pointer-events-auto flex items-start gap-3 rounded-md border border-hairline bg-canvas p-3 shadow-overlay"
+      className="pointer-events-auto flex items-start gap-3 rounded-md border border-hairline bg-surface p-3"
     >
-      <Icon className={cn("mt-0.5 size-5 shrink-0", iconColor[toast.type])} aria-hidden />
+      <Icon className={cn("mt-1 size-5 shrink-0", iconColor[toast.type])} aria-hidden />
       <p className="flex-1 text-body-md text-ink">{toast.message}</p>
       {toast.action && (
         <button
           type="button"
-          className="min-h-8 shrink-0 rounded-sm px-2 text-label text-secondary hover:bg-surface-soft"
+          className="min-h-11 shrink-0 rounded-sm px-2 text-label text-secondary hover:bg-surface-soft"
           onClick={() => {
             toast.action?.onClick();
             onDismiss();
@@ -105,13 +113,20 @@ function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
         type="button"
         aria-label="알림 닫기"
         onClick={onDismiss}
-        className="-m-1 flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-soft"
+        className="-m-2 flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-soft"
       >
         <X className="size-4" aria-hidden />
       </button>
     </div>
   );
 }
+
+/** For shared UI that may render without a provider (tests, isolated stories): a no-op then. */
+export function useDismissToasts(): () => void {
+  return useContext(ToastContext)?.dismissAll ?? noop;
+}
+
+const noop = () => {};
 
 export function useToast(): ToastContextValue {
   const context = useContext(ToastContext);

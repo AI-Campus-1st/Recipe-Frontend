@@ -2,10 +2,10 @@
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { recipesApi, sideDishesApi, unitsApi } from "@/lib/api/endpoints";
+import { cookingLogsApi, recipesApi, sideDishesApi, unitsApi } from "@/lib/api/endpoints";
 import { queryKeys } from "@/lib/api/queryKeys";
-import type { ImportRecipeRequest, Recipe, RecipeCreateRequest, RecipeListParams } from "@/lib/api/contracts";
-import { applyRecipeCook, applyRecipeLike } from "@/services/recipeStats";
+import type { CookingLogCreateRequest, ImportRecipeRequest, Recipe, RecipeCreateRequest, RecipeListParams } from "@/lib/api/contracts";
+import { applyRecipeLike } from "@/services/recipeStats";
 import { useAuth } from "@/features/auth/hooks";
 import { RECIPE_MAX_PAGE_SIZE, RECIPE_PAGE_SIZE } from "./constants";
 
@@ -15,16 +15,33 @@ const POLL_MS = 1500;
 export type RecipesQuery = Omit<RecipeListParams, "offset">;
 
 /** Paged `GET /recipes`; `data` is every loaded page in order, `fetchNextPage` loads the next one. */
-export function useRecipes(params: RecipesQuery = {}) {
+export function useRecipes(params: RecipesQuery = {}, { enabled = true }: { enabled?: boolean } = {}) {
   const limit = params.limit ?? RECIPE_PAGE_SIZE;
   return useInfiniteQuery({
     queryKey: queryKeys.recipes({ ...params, limit }),
+    enabled,
     initialPageParam: 0,
     queryFn: ({ pageParam }) => recipesApi.list({ ...params, limit, offset: pageParam }),
     getNextPageParam: (lastPage, pages) => (lastPage.length < limit ? undefined : pages.length * limit),
     select: (data) => data.pages.flat(),
     // Keep polling while any recipe is still being collected.
     refetchInterval: (query) => (query.state.data?.pages.some((page) => page.some((r) => r.status === "importing")) ? POLL_MS : false),
+  });
+}
+
+/**
+ * `GET /cooking-logs`, the viewer's own logs newest first. The API has no total: a page shorter than `limit`
+ * (an empty one included) is the end.
+ */
+export function useMyCookingLogs() {
+  const { isAuthenticated } = useAuth();
+  return useInfiniteQuery({
+    queryKey: queryKeys.cookingLogs,
+    enabled: isAuthenticated,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => cookingLogsApi.list({ limit: RECIPE_PAGE_SIZE, offset: pageParam }),
+    getNextPageParam: (lastPage, pages) => (lastPage.length < RECIPE_PAGE_SIZE ? undefined : pages.length * RECIPE_PAGE_SIZE),
+    select: (data) => data.pages.flat(),
   });
 }
 
@@ -51,8 +68,23 @@ export function useDebouncedValue<T>(value: T, delayMs: number): T {
   return debounced;
 }
 
+/**
+ * `GET /recipes/{id}`. While it loads, the summary the list already holds (any cached `GET /recipes` page)
+ * stands in as `placeholderData`; `isPlaceholderData` tells the screen it is not the full detail yet.
+ */
 export function useRecipe(id: string) {
-  return useQuery({ queryKey: queryKeys.recipe(id), queryFn: () => recipesApi.detail(id) });
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: queryKeys.recipe(id),
+    queryFn: () => recipesApi.detail(id),
+    placeholderData: () => {
+      for (const [, data] of queryClient.getQueriesData<InfiniteData<Recipe[]>>({ queryKey: queryKeys.recipeLists })) {
+        const found = data?.pages.flat().find((recipe) => recipe.id === id && recipe.status === "saved");
+        if (found) return found;
+      }
+      return undefined;
+    },
+  });
 }
 
 function useInvalidateRecipes() {
@@ -60,6 +92,8 @@ function useInvalidateRecipes() {
   return () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.recipesAll });
     void queryClient.invalidateQueries({ queryKey: queryKeys.today });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.mySummary });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.cookingLogs });
   };
 }
 
@@ -93,8 +127,8 @@ export function useDeleteRecipe() {
 
 /* ---------- Side dishes (F-04) ---------- */
 
-export function useSideDishes(recipeId: string) {
-  return useQuery({ queryKey: queryKeys.sideDishes(recipeId), queryFn: () => sideDishesApi.list(recipeId) });
+export function useSideDishes(recipeId: string, { enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({ queryKey: queryKeys.sideDishes(recipeId), queryFn: () => sideDishesApi.list(recipeId), enabled });
 }
 
 /** Applies the modal selection as link/unlink calls on this recipe's pairs only. */
@@ -178,7 +212,26 @@ export function useRecipeLike(recipeId: string) {
   return useRecipeReaction(recipeId, (on) => (on ? recipesApi.like(recipeId) : recipesApi.unlike(recipeId)), applyRecipeLike);
 }
 
-/** `mutate(true)` marks the recipe as cooked, `mutate(false)` clears it. */
-export function useRecipeCook(recipeId: string) {
-  return useRecipeReaction(recipeId, (on) => (on ? recipesApi.cook(recipeId) : recipesApi.uncook(recipeId)), applyRecipeCook);
+/** Saves a cooking record on the recipe (RECIPE-007); refetches the recipe so `me.cooked`, `stats.cookCount` and the logs follow the server. */
+export function useCreateCookingLog(recipeId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CookingLogCreateRequest) => recipesApi.createCookingLog(recipeId, body),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.recipesAll });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.today });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.mySummary });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cookingLogs });
+    },
+  });
+}
+
+/** The viewer's latest cooking log (`GET /cooking-logs?limit=1`) for the home hero; `null` data = no log yet. Refetches with every cooking-log change. */
+export function useLatestCookingLog() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: [...queryKeys.cookingLogs, "latest"] as const,
+    enabled: isAuthenticated,
+    queryFn: async () => (await cookingLogsApi.list({ limit: 1 }))[0] ?? null,
+  });
 }

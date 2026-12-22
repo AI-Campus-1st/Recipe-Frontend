@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { applyRecipeCook, applyRecipeLike, canLikeRecipe, recipeGradeLabel } from "@/services/recipeStats";
+import { applyRecipeLike, canLikeRecipe, recipeGradeLabel } from "@/services/recipeStats";
 import { COMMUNITY_ACCOUNT, createSeed, DEMO_ACCOUNT, resetDb } from "@/mocks/db";
 import { computeRecipeStats, gradePriors } from "@/mocks/grade";
 import * as api from "@/mocks/service";
@@ -36,14 +36,13 @@ describe("recipeGrade (mock of API_SPEC.md §12.4)", () => {
 describe("recipeStats service helpers", () => {
   const recipe = api.getRecipe("r-c-bibimbap", DEMO);
 
-  it("predicts like and cook toggles without touching other counts", () => {
+  it("predicts like toggles without touching other counts", () => {
     const liked = applyRecipeLike(recipe, true);
     expect(liked.me?.liked).toBe(true);
     expect(liked.stats.likeCount).toBe(recipe.stats.likeCount + 1);
     expect(liked.stats.cookCount).toBe(recipe.stats.cookCount);
     expect(applyRecipeLike(liked, true)).toBe(liked);
     expect(applyRecipeLike(liked, false).stats.likeCount).toBe(recipe.stats.likeCount);
-    expect(applyRecipeCook(recipe, true).stats.cookCount).toBe(recipe.stats.cookCount + 1);
   });
 
   it("leaves a guest's recipe unchanged and blocks owner likes", () => {
@@ -73,11 +72,7 @@ describe("recipe view, like and cook (mock of API_SPEC.md §12)", () => {
     expect(api.setRecipeLike("r-c-bibimbap", DEMO, false).likeCount).toBe(before.likeCount);
   });
 
-  it("counts cooks per account and lets the owner cook but not like their own recipe", () => {
-    const before = api.getRecipe("r-jeyuk", DEMO).stats;
-    expect(api.setRecipeCook("r-jeyuk", DEMO, true)).toEqual({ cooked: true, cookCount: before.cookCount + 1 });
-    expect(api.setRecipeCook("r-jeyuk", DEMO, true).cookCount).toBe(before.cookCount + 1);
-    expect(api.setRecipeCook("r-jeyuk", DEMO, false).cookCount).toBe(before.cookCount);
+  it("lets the owner not like their own recipe", () => {
     expect(() => api.setRecipeLike("r-jeyuk", DEMO, true)).toThrowError(/추천할 수 없습니다/);
     expect(api.setRecipeLike("r-jeyuk", DEMO, false).liked).toBe(false);
   });
@@ -95,7 +90,44 @@ describe("recipe view, like and cook (mock of API_SPEC.md §12)", () => {
   it("answers 404 for recipes that are not public", () => {
     expect(() => api.recordRecipeView("r-review-1", DEMO)).toThrowError(/찾을 수 없습니다/);
     expect(() => api.setRecipeLike("r-review-1", KIM, true)).toThrowError(/찾을 수 없습니다/);
-    expect(() => api.setRecipeCook("nope", DEMO, true)).toThrowError(/찾을 수 없습니다/);
+    expect(() => api.createCookingLog("nope", DEMO, {})).toThrowError(/찾을 수 없습니다/);
+  });
+});
+
+describe("cooking records without a meal (mock of devsosin/Recipe-Backend#26)", () => {
+  it("saves a bare completion, sets the cook mark once per account and allows same-day duplicates", () => {
+    const before = api.getRecipe("r-c-bibimbap", DEMO);
+    expect(before.cookingLogs).toEqual([]);
+    const first = api.createCookingLog("r-c-bibimbap", DEMO, {});
+    expect(first).toMatchObject({ rating: null, memo: null });
+    api.createCookingLog("r-c-bibimbap", DEMO, { rating: 4, memo: "간이 딱 맞았다" });
+    const after = api.getRecipe("r-c-bibimbap", DEMO);
+    expect(after.me?.cooked).toBe(true);
+    expect(after.stats.cookCount).toBe(before.stats.cookCount + 1);
+    expect(after.cookingLogs).toHaveLength(2);
+  });
+
+  it("shows each viewer only their own logs, on someone else's recipe too, and none to guests", () => {
+    api.createCookingLog("r-c-bibimbap", DEMO, { cookedOn: "2020-01-02", rating: 5 });
+    expect(api.getRecipe("r-c-bibimbap", DEMO).cookingLogs).toHaveLength(1);
+    expect(api.getRecipe("r-c-bibimbap", KIM).cookingLogs).toEqual([]);
+    expect(api.getRecipe("r-c-bibimbap", null).cookingLogs).toEqual([]);
+  });
+
+  it("rejects a future day, a memo without a rating and a rating out of range with fieldErrors", () => {
+    const tomorrow = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    const fieldErrors = (body: Parameters<typeof api.createCookingLog>[2]) => {
+      try {
+        api.createCookingLog("r-c-bibimbap", DEMO, body);
+      } catch (error) {
+        return (error as { body: { fieldErrors: Record<string, string> } }).body.fieldErrors;
+      }
+      return null;
+    };
+    expect(Object.keys(fieldErrors({ cookedOn: tomorrow }) ?? {})).toEqual(["cookedOn"]);
+    expect(Object.keys(fieldErrors({ memo: "메모만" }) ?? {})).toEqual(["memo"]);
+    expect(Object.keys(fieldErrors({ rating: 6 }) ?? {})).toEqual(["rating"]);
+    expect(api.getRecipe("r-c-bibimbap", DEMO).cookingLogs).toEqual([]);
   });
 });
 

@@ -1,5 +1,10 @@
+"use client";
+
+import { useSearchParams } from "next/navigation";
 import type { FormEvent, ReactNode } from "react";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { AUTH_REASON_PARAM } from "@/lib/auth/constants";
+import { AUTH_REASONS, parseAuthReason } from "@/lib/auth/messages";
 
 interface AuthFormShellProps {
   title: string;
@@ -11,16 +16,22 @@ interface AuthFormShellProps {
   footer: ReactNode;
 }
 
-/** Layout shared by the login and sign-up screens. */
+/** Layout shared by the login and sign-up screens. Shows why login was asked for (`?reason=`) and a back button. */
 export function AuthFormShell({ title, description, onSubmit, error, children, footer }: AuthFormShellProps) {
+  const reason = parseAuthReason(useSearchParams().get(AUTH_REASON_PARAM));
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     onSubmit();
   };
   return (
     <>
-      <ScreenHeader title={title} />
+      <ScreenHeader title={title} back />
       <div className="page-x pt-6">
+        {reason && (
+          <p role="note" className="mb-5 whitespace-pre-line rounded-md bg-primary-soft p-4 text-body-md text-ink">
+            {AUTH_REASONS[reason].banner}
+          </p>
+        )}
         <p className="mb-5 text-body-lg text-body">{description}</p>
         <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4" aria-label={title}>
           {children}

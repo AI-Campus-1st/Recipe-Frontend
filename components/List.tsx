@@ -11,7 +11,7 @@ export function List({ children, variant = "cards", className, ...rest }: ListPr
   return (
     <ul
       className={cn(
-        variant === "cards" ? "flex flex-col gap-3" : "divide-y divide-hairline rounded-md border border-hairline bg-canvas",
+        variant === "cards" ? "flex flex-col gap-3" : "divide-y divide-hairline rounded-md border border-hairline bg-surface",
         className,
       )}
       {...rest}
@@ -29,7 +29,7 @@ interface ListItemProps extends HTMLAttributes<HTMLLIElement> {
 export function ListItem({ children, variant = "card", className, ...rest }: ListItemProps) {
   return (
     <li
-      className={cn(variant === "card" ? "rounded-md border border-hairline bg-canvas p-4" : "px-4 py-3", className)}
+      className={cn(variant === "card" ? "rounded-md border border-hairline bg-surface p-4" : "px-4 py-3", className)}
       {...rest}
     >
       {children}

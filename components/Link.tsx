@@ -11,13 +11,16 @@ interface LinkProps {
   /** Render as a button-styled link. */
   variant?: ButtonVariant;
   size?: ButtonSize;
+  /** Called when the link is followed (e.g. to close a sheet that opened it). */
+  onNavigate?: () => void;
 }
 
 /** Navigation to another screen inside the app. */
-export function InternalLink({ href, children, className, variant, size }: LinkProps) {
+export function InternalLink({ href, children, className, variant, size, onNavigate }: LinkProps) {
   return (
     <NextLink
       href={href}
+      onClick={onNavigate}
       className={
         variant ? buttonClass(variant, size, className) : cn("text-secondary underline-offset-2 hover:underline", className)
       }
@@ -41,7 +44,7 @@ export function ExternalLink({ href, children, className, variant, size }: LinkP
       }
     >
       {children}
-      <ExternalIcon className="size-4" aria-hidden />
+      <ExternalIcon className="size-5" aria-hidden />
       <span className="sr-only">(새 탭에서 열림)</span>
     </a>
   );

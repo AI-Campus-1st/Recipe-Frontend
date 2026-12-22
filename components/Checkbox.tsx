@@ -26,9 +26,9 @@ export function Checkbox({ checked, onChange, label, disabled, className }: Chec
           checked={checked}
           disabled={disabled}
           onChange={(event) => onChange(event.target.checked)}
-          className="peer absolute inset-0 size-6 cursor-pointer appearance-none rounded-sm border-2 border-border-strong bg-canvas checked:border-secondary checked:bg-primary disabled:cursor-not-allowed"
+          className="peer absolute inset-0 size-6 cursor-pointer appearance-none rounded-sm border-2 border-border-strong bg-surface checked:border-secondary checked:bg-primary disabled:cursor-not-allowed"
         />
-        <Check className="pointer-events-none relative size-4 text-on-primary opacity-0 peer-checked:opacity-100" aria-hidden />
+        <Check className="pointer-events-none relative size-5 text-on-primary opacity-0 peer-checked:opacity-100" aria-hidden />
       </span>
       <span className="min-w-0">{label}</span>
     </label>

@@ -125,7 +125,7 @@ export function RecipeRevisionModal({ recipe: target, onClose }: RecipeRevisionM
           )}
           {!isFailed && missingIngredients && (
             <p role="alert" className="flex items-start gap-2 rounded-sm bg-surface-soft p-3 text-body-md text-warning">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <AlertTriangle className="mt-1 size-5 shrink-0" aria-hidden />
               필수 항목인 재료가 없어 확인 처리할 수 없어요. 수정사항 반영을 요청해 주세요.
             </p>
           )}
