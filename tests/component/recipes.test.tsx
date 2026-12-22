@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -10,7 +11,10 @@ import { routerMock } from "../router-mock";
 import { API_BASE_URL } from "@/lib/api/client";
 import { server } from "@/mocks/server";
 import { DEMO_ACCOUNT } from "@/mocks/db";
-import { createRecipe, getTodayMeal } from "@/mocks/service";
+import { createRecipe, getRecipe, getTodayMeal } from "@/mocks/service";
+import { ToastProvider } from "@/components/Toast";
+import { createQueryClient } from "@/app/providers";
+import { queryKeys } from "@/lib/api/queryKeys";
 import { renderWithProviders } from "../test-utils";
 import { signOutForTest } from "../auth-helpers";
 import { locationMock } from "../router-mock";
@@ -67,6 +71,55 @@ describe("RecipeDetailScreen", () => {
   it("shows an error for an unknown recipe", async () => {
     renderWithProviders(<RecipeDetailScreen recipeId="nope" />);
     expect(await screen.findByText("레시피을(를) 찾을 수 없습니다.")).toBeInTheDocument();
+  });
+
+  it("requests the side dishes together with the detail, not after it", async () => {
+    const order: string[] = [];
+    let releaseDetail: () => void = () => {};
+    const detailGate = new Promise<void>((resolve) => (releaseDetail = resolve));
+    server.use(
+      http.get(`${API_BASE_URL}/recipes/r-jeyuk`, async () => {
+        order.push("detail");
+        await detailGate; // still pending while side-dishes is requested
+        return HttpResponse.json(getRecipe("r-jeyuk", DEMO_ACCOUNT.id));
+      }),
+      http.get(`${API_BASE_URL}/recipes/r-jeyuk/side-dishes`, () => {
+        order.push("side-dishes");
+        return HttpResponse.json([]);
+      }),
+    );
+    renderWithProviders(<RecipeDetailScreen recipeId="r-jeyuk" />);
+    expect(screen.getByRole("status", { name: "레시피를 불러오는 중" })).toBeInTheDocument();
+    await waitFor(() => expect(order).toEqual(["detail", "side-dishes"]));
+    releaseDetail();
+    expect(await screen.findByRole("heading", { level: 2, name: "제육볶음" })).toBeInTheDocument();
+  });
+
+  it("fills the skeleton with the list's summary while the detail loads", async () => {
+    const queryClient = createQueryClient();
+    const listed = { ...getRecipe("r-jeyuk", DEMO_ACCOUNT.id), title: "목록의 제육볶음" };
+    queryClient.setQueryData(queryKeys.recipes({ limit: 20 }), { pages: [[listed]], pageParams: [0] });
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.get(`${API_BASE_URL}/recipes/r-jeyuk`, async () => {
+        await gate;
+        return HttpResponse.json(getRecipe("r-jeyuk", DEMO_ACCOUNT.id));
+      }),
+    );
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <RecipeDetailScreen recipeId="r-jeyuk" />
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole("heading", { level: 2, name: "목록의 제육볶음" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "레시피를 불러오는 중" })).toBeInTheDocument();
+    expect(screen.queryByText("조리 순서")).not.toBeInTheDocument();
+    release();
+    expect(await screen.findByRole("heading", { level: 2, name: "제육볶음" })).toBeInTheDocument();
+    expect(screen.getByText("조리 순서")).toBeInTheDocument();
   });
 
   it("lists linked side dishes linking to their detail", async () => {

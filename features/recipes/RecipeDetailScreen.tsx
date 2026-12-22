@@ -10,6 +10,7 @@ import { useAuth } from "@/features/auth/hooks";
 import { RecipeScreenFallback, RecipeView } from "@/features/recipe-view/RecipeView";
 import { RECIPE_ROUTES } from "./constants";
 import { useRecipe, useRecipeView, useSideDishes } from "./hooks";
+import { RecipeDetailSkeleton } from "./RecipeDetailSkeleton";
 import { CATEGORY_LABELS } from "./labels";
 import { RecipeGradeBadge } from "./RecipeGradeBadge";
 import { RecipeReactionButtons } from "./RecipeReactionButtons";
@@ -20,9 +21,11 @@ import { SideDishModal } from "./SideDishModal";
 export function RecipeDetailScreen({ recipeId }: { recipeId: string }) {
   const recipe = useRecipe(recipeId);
   const { isAuthenticated } = useAuth();
-  useRecipeView(recipe.data);
+  // Started here, not in the section below, so it runs in parallel with the detail request instead of after it.
+  const sides = useSideDishes(recipeId, { enabled: isAuthenticated });
+  useRecipeView(recipe.isPlaceholderData ? undefined : recipe.data);
 
-  if (recipe.isPending) return <RecipeScreenFallback title="레시피 상세" loading />;
+  if (recipe.isPending) return <RecipeDetailSkeleton />;
   if (recipe.isError) {
     return (
       <RecipeScreenFallback
@@ -35,6 +38,8 @@ export function RecipeDetailScreen({ recipeId }: { recipeId: string }) {
   }
 
   const data = recipe.data;
+  // The list's copy is only a summary (and may be stale): show it as the skeleton's head until the real detail arrives.
+  if (recipe.isPlaceholderData) return <RecipeDetailSkeleton summary={data} />;
   return (
     <>
       <ScreenHeader title={recipeTitle(data.title)} back />
@@ -60,15 +65,22 @@ export function RecipeDetailScreen({ recipeId }: { recipeId: string }) {
         ingredientsCaption={`${formatServings(data.baseServings)} 기준 필요량`}
         ingredients={data.ingredients}
       >
-        {isAuthenticated && <SideDishSection recipeId={data.id} editable={data.isMine} />}
+        {isAuthenticated && <SideDishSection recipeId={data.id} editable={data.isMine} sides={sides} />}
       </RecipeView>
     </>
   );
 }
 
 /** User-linked side dishes (F-04): list, open their detail, and edit the links in a modal. */
-function SideDishSection({ recipeId, editable }: { recipeId: string; editable: boolean }) {
-  const sides = useSideDishes(recipeId);
+function SideDishSection({
+  recipeId,
+  editable,
+  sides,
+}: {
+  recipeId: string;
+  editable: boolean;
+  sides: ReturnType<typeof useSideDishes>;
+}) {
   const [editing, setEditing] = useState(false);
 
   return (

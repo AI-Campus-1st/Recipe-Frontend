@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { PretendardStylesheet } from "@/components/PretendardStylesheet";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { AppShell } from "./AppShell";
 import { Providers } from "./providers";
@@ -30,14 +31,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ko">
       <head>
-        {/* Pretendard is the brand font (BASE.md §1.3) */}
-        <link
-          rel="stylesheet"
-          href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
-        />
+        {/* Pretendard is the brand font (BASE.md §1.3); its stylesheet loads non-blocking in <PretendardStylesheet /> */}
+        <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="anonymous" />
       </head>
       <body>
         <ServiceWorkerRegister />
+        <PretendardStylesheet />
         <Providers>
           <AppShell>{children}</AppShell>
         </Providers>

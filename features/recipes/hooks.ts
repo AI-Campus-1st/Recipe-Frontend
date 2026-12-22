@@ -51,8 +51,23 @@ export function useDebouncedValue<T>(value: T, delayMs: number): T {
   return debounced;
 }
 
+/**
+ * `GET /recipes/{id}`. While it loads, the summary the list already holds (any cached `GET /recipes` page)
+ * stands in as `placeholderData`; `isPlaceholderData` tells the screen it is not the full detail yet.
+ */
 export function useRecipe(id: string) {
-  return useQuery({ queryKey: queryKeys.recipe(id), queryFn: () => recipesApi.detail(id) });
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: queryKeys.recipe(id),
+    queryFn: () => recipesApi.detail(id),
+    placeholderData: () => {
+      for (const [, data] of queryClient.getQueriesData<InfiniteData<Recipe[]>>({ queryKey: queryKeys.recipeLists })) {
+        const found = data?.pages.flat().find((recipe) => recipe.id === id && recipe.status === "saved");
+        if (found) return found;
+      }
+      return undefined;
+    },
+  });
 }
 
 function useInvalidateRecipes() {
@@ -93,8 +108,8 @@ export function useDeleteRecipe() {
 
 /* ---------- Side dishes (F-04) ---------- */
 
-export function useSideDishes(recipeId: string) {
-  return useQuery({ queryKey: queryKeys.sideDishes(recipeId), queryFn: () => sideDishesApi.list(recipeId) });
+export function useSideDishes(recipeId: string, { enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({ queryKey: queryKeys.sideDishes(recipeId), queryFn: () => sideDishesApi.list(recipeId), enabled });
 }
 
 /** Applies the modal selection as link/unlink calls on this recipe's pairs only. */
